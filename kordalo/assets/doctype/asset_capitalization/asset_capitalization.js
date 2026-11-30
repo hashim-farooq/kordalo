@@ -231,7 +231,7 @@ kordalo.assets.AssetCapitalization = class AssetCapitalization extends kordalo.s
 	}
 
 	stock_qty() {
-		this.calculate_totals();
+		this.get_all_item_warehouse_details();
 	}
 
 	qty() {
