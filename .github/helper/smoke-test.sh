@@ -85,7 +85,8 @@ cfetch -X POST -H "Content-Type: application/json" -d '{"usr":"owner@example.com
 docker compose exec -T backend bench --site "$CLIENT" list-apps | grep -q trader_desk || fail "trader_desk not on client site"
 docker compose exec -T backend bench --site "$CLIENT" list-apps | grep -q kordalo_help || fail "kordalo_help not on client site"
 echo "--> guides: click through every menu path in a real browser, as the client's owner"
-docker run --rm --network kordalo_default -v "$(cd .. && pwd):/repo:ro" \
+FRONTEND_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q frontend)")
+docker run --rm --network kordalo_default --add-host "$CLIENT:$FRONTEND_IP" -v "$(cd .. && pwd):/repo:ro" \
   -e SITE="$CLIENT" -e SITE_URL="http://$CLIENT:8080" -e LOGIN_USER=owner@example.com -e LOGIN_PASSWORD=owner-password-1 \
   mcr.microsoft.com/playwright/python:v1.49.1-noble \
   bash -c "pip install -q playwright==1.49.1 && python /repo/.github/helper/walk-guides.py /repo/kordalo_help/kordalo_help/guides" \

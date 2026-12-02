@@ -5,7 +5,7 @@ icon in the left column it clicks the icon, the sidebar entry and the item, and 
 screen opened (no "Not Found" / "Not Permitted"). Trader Desk tabs and buttons are checked on the
 Trader Desk page. Run by smoke-test.sh inside the Playwright image on the compose network.
 
-Usage: python walk-guides.py <guides dir>   (env: SITE, SITE_URL, LOGIN_USER, LOGIN_PASSWORD)
+Usage: python walk-guides.py <guides dir>   (env: SITE_URL, LOGIN_USER, LOGIN_PASSWORD; the site's name must resolve, e.g. --add-host)
 """
 
 import os
@@ -76,11 +76,10 @@ def walk_menu(page, base: str, labels: list[str], docks: set[str]) -> str | None
 def main() -> int:
 	root = Path(sys.argv[1])
 	base = os.environ["SITE_URL"].rstrip("/")
-	site = os.environ["SITE"]
 	menu, trader = guide_paths(root)
 	failures, checked = [], 0
 	with sync_playwright() as p:
-		browser = p.chromium.launch(args=[f"--host-resolver-rules=MAP {site} frontend"])
+		browser = p.chromium.launch()
 		context = browser.new_context(viewport={"width": 1440, "height": 900})
 		page = context.new_page()
 		login = context.request.post(
