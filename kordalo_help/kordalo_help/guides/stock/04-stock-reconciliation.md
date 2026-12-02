@@ -3,7 +3,7 @@ title: Stock Reconciliation (Stock Count and Opening Stock)
 summary: How to correct stock after a physical count, or enter opening stock by hand, with a Stock Reconciliation.
 app: kordalo
 roles_any: [Stock User, Stock Manager]
-keywords: [stock reconciliation, stock count, stock taking, physical count, ginti, maal ginna, shortage, kami, wastage, damage, correct stock, adjust stock, opening stock]
+keywords: [stock reconciliation, stock count, stock taking, physical count, ginti, maal ginna, shortage, kami, wastage, damage, correct stock, adjust stock, opening stock, stock kam, stock zyada, stock galat, fix stock]
 ---
 
 # Stock Reconciliation (Stock Count and Opening Stock)

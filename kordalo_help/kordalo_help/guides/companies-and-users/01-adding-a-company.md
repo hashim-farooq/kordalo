@@ -3,7 +3,7 @@ title: Adding a Company
 summary: How a chartered accountant or owner adds another company to the same Kordalo site, and what to set up after.
 app: kordalo
 roles_any: [Accounts Manager, System Manager]
-keywords: [new company, add company, second company, another business, client company, ca, chartered accountant, multi company, nayi company, abbreviation]
+keywords: [new company, add company, second company, another business, client company, ca, chartered accountant, multi company, nayi company, abbreviation, dukaan, new shop, business]
 ---
 
 # Adding a Company

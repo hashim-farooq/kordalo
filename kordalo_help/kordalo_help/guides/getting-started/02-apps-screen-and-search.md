@@ -2,7 +2,7 @@
 title: Finding Your Way Around (Apps Screen and Search Bar)
 summary: What the apps screen shows, how the left sidebar works, and how to open any list, form or report from the search bar.
 app: kordalo
-keywords: [apps screen, desk, home, sidebar, menu, search bar, awesome bar, ctrl+k, find, open report, navigation, kahan hai, dhoondna]
+keywords: [apps screen, tile missing, not permitted, trader desk tile, desk, home, sidebar, menu, search bar, awesome bar, ctrl+k, find, open report, navigation, kahan hai, dhoondna]
 ---
 
 # Finding Your Way Around (Apps Screen and Search Bar)
@@ -11,13 +11,16 @@ keywords: [apps screen, desk, home, sidebar, menu, search bar, awesome bar, ctrl
 
 ## The apps screen
 
-After logging in you see the apps screen. It shows one tile for each app you are allowed to use:
+After logging in you see the apps screen. Every office user sees the same tiles:
 
 - **Kordalo**: the full system: accounts, selling, buying, stock, setup and reports.
 - **Trader Desk** (if installed): quick purchases, quick sales, supplier balances, stock and profit, expenses and daily wages, all on one page.
 - **Help**: these guides and the help assistant.
 
-Click a tile to open it. If a tile is missing, ask your owner to check your roles (see *Adding Users and Roles*).
+Click a tile to open it. A tile showing does not mean you can use that app:
+
+- Opening **Trader Desk** without the **Accounts User** or **Accounts Manager** role gives a **Not permitted** message. Cashiers use the Point of Sale instead (Kordalo → **Selling** → **POS**). To use Trader Desk, ask a user with the System Manager role to add the role (see *Adding Users and Roles*).
+- If the **Trader Desk** tile is missing, Trader Desk is not installed on your site. Roles do not hide it.
 
 To come back to the apps screen from anywhere, click the logo at the top of the left column of icons (its tooltip says **All apps**), or go to your Kordalo address ending in `/desk` (for example `https://yourshop.kordalo.com/desk`).
 

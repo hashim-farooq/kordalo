@@ -34,8 +34,7 @@ def get_context(company: str | None = None) -> dict:
 		"settings": {
 			"supplier_ownership": cint(settings.supplier_ownership),
 			"can_post_stock": cint(frappe.has_permission("Stock Reconciliation", "submit")),
-			"average_costing": frappe.db.get_single_value("Stock Settings", "valuation_method")
-			== "Moving Average",
+			"average_costing": ledger.company_value(company, "valuation_method") == "Moving Average",
 			"walk_in_customer": settings.walk_in_customer,
 			"default_cash_account": settings.default_cash_account,
 			"default_warehouse": settings.default_warehouse,
@@ -292,15 +291,22 @@ def save_settings(values: str) -> dict:
 	if "average_costing" in values:
 		site.average_costing = cint(values["average_costing"])
 		stock_settings = frappe.get_doc("Stock Settings")
-		if site.average_costing and stock_settings.valuation_method != "Moving Average":
+		company_doc = frappe.get_doc("Company", company)
+		if site.average_costing and company_doc.valuation_method != "Moving Average":
+			# Items without their own method are valued by the company's default method (Kordalo
+			# reads Stock Settings only when there is no company), so set it on the company.
 			if not frappe.has_permission("Stock Settings", "write"):
 				frappe.throw(
 					_("Changing how stock is valued needs the Stock Manager role."), frappe.PermissionError
 				)
-			# Saved through the document so the standard guard against changing the method
-			# after stock transactions still applies.
-			stock_settings.valuation_method = "Moving Average"
-			stock_settings.save()
+			# Saved through the documents so the standard guards against changing the method
+			# after stock transactions still apply.
+			company_doc.valuation_method = "Moving Average"
+			company_doc.flags.ignore_permissions = True
+			company_doc.save()
+			if stock_settings.valuation_method != "Moving Average":
+				stock_settings.valuation_method = "Moving Average"
+				stock_settings.save()
 	site.flags.ignore_permissions = True
 	site.save()
 	return get_context(company)

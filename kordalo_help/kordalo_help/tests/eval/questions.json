@@ -1,0 +1,641 @@
+[
+ {
+  "question": "How do I see today's total sales and profit?",
+  "expected": [
+   "trader-desk/today-tab"
+  ]
+ },
+ {
+  "question": "aaj ki bikri kitni hui",
+  "expected": [
+   "trader-desk/today-tab"
+  ]
+ },
+ {
+  "question": "aaj ka profit kahan dikhega",
+  "expected": [
+   "trader-desk/today-tab"
+  ]
+ },
+ {
+  "question": "Where can I check how much cash should be in the drawer at end of day?",
+  "expected": [
+   "trader-desk/today-tab"
+  ]
+ },
+ {
+  "question": "todays summry not showing yesterday sale",
+  "expected": [
+   "trader-desk/today-tab"
+  ]
+ },
+ {
+  "question": "kal ki sale ka total dekhna hai, date kaise change karun",
+  "expected": [
+   "trader-desk/today-tab"
+  ]
+ },
+ {
+  "question": "How do I make a quick sale to a walk-in customer?",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "customer ko 500 rupay ke badam dene hain, kaise enter karun",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "Can I sell by amount instead of weight, like Rs 1000 of pista?",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "discount kaise dun sale pe 5 percent",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "When selling, how do I choose which supplier's stock the almonds come from?",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "udhaar pe maal diya customer ko, entry kaise hogi",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "sale ma galat rate lag gya ab kya karun",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "How do I record a sale of 2.5 kg kaju and 3 packets of dates in one bill?",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "quick sale print reciept",
+  "expected": [
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "How do I record goods bought from a supplier on credit?",
+  "expected": [
+   "trader-desk/quick-purchase"
+  ]
+ },
+ {
+  "question": "supplier se 50 kg akhrot liye cash pe, entry kahan karun",
+  "expected": [
+   "trader-desk/quick-purchase"
+  ]
+ },
+ {
+  "question": "Quick Purchase with part payment now and the rest later — possible?",
+  "expected": [
+   "trader-desk/quick-purchase"
+  ]
+ },
+ {
+  "question": "maal aya hai Afghanistan wale supplier se purchase kaise dalun",
+  "expected": [
+   "trader-desk/quick-purchase"
+  ]
+ },
+ {
+  "question": "purchse rate galat dal diya edit kese hoga",
+  "expected": [
+   "trader-desk/quick-purchase"
+  ]
+ },
+ {
+  "question": "How do I see which customers owe me money?",
+  "expected": [
+   "trader-desk/suppliers-and-customers-tab",
+   "accounting/receivable-and-payable"
+  ]
+ },
+ {
+  "question": "udhaar wale customers ki list",
+  "expected": [
+   "trader-desk/suppliers-and-customers-tab",
+   "accounting/receivable-and-payable"
+  ]
+ },
+ {
+  "question": "supplier ka kitna dena baqi hai kaise pata chalega",
+  "expected": [
+   "trader-desk/suppliers-and-customers-tab",
+   "accounting/receivable-and-payable"
+  ]
+ },
+ {
+  "question": "How do I see the full ledger of one customer for the last 3 months?",
+  "expected": [
+   "trader-desk/suppliers-and-customers-tab",
+   "accounting/general-ledger"
+  ]
+ },
+ {
+  "question": "customer ledger print krna h whatsapp pe bhejne ke liye",
+  "expected": [
+   "trader-desk/suppliers-and-customers-tab",
+   "accounting/general-ledger"
+  ]
+ },
+ {
+  "question": "supplier ko payment kaise karun",
+  "expected": [
+   "trader-desk/payments",
+   "buying/paying-suppliers"
+  ]
+ },
+ {
+  "question": "How do I record a payment I made to a supplier by bank transfer?",
+  "expected": [
+   "trader-desk/payments",
+   "buying/paying-suppliers"
+  ]
+ },
+ {
+  "question": "customer ne 20000 diye purane udhaar ke, kahan likhun",
+  "expected": [
+   "trader-desk/payments",
+   "selling/receiving-payments"
+  ]
+ },
+ {
+  "question": "How do I receive payment from a customer against an old balance?",
+  "expected": [
+   "trader-desk/payments",
+   "selling/receiving-payments"
+  ]
+ },
+ {
+  "question": "cust paid partial how 2 enter",
+  "expected": [
+   "trader-desk/payments",
+   "selling/receiving-payments"
+  ]
+ },
+ {
+  "question": "ek banda customer bhi hai aur supplier bhi, uska hisaab kaise rakhun",
+  "expected": [
+   "trader-desk/suppliers-and-customers-tab",
+   "accounting/receivable-and-payable"
+  ]
+ },
+ {
+  "question": "How do I see how much stock I have left of each item?",
+  "expected": [
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "kis supplier ke maal pe kitna munafa hua",
+  "expected": [
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "stock kam ho gya kaise theek karu",
+  "expected": [
+   "stock/stock-reconciliation"
+  ]
+ },
+ {
+  "question": "Why does profit show negative on cashews?",
+  "expected": [
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "har supplier ka stock alag dikhana hai",
+  "expected": [
+   "trader-desk/setup-and-settings"
+  ]
+ },
+ {
+  "question": "How is the cost of stock calculated when I buy the same item at different rates?",
+  "expected": [
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "How do I enter the shop's electricity bill paid in cash?",
+  "expected": [
+   "trader-desk/expenses-and-drawings"
+  ]
+ },
+ {
+  "question": "dukaan ka kiraya kahan dalun",
+  "expected": [
+   "trader-desk/expenses-and-drawings"
+  ]
+ },
+ {
+  "question": "maine galle se 10000 ghar ke liye nikale, entry kaise",
+  "expected": [
+   "trader-desk/expenses-and-drawings"
+  ]
+ },
+ {
+  "question": "How do I record the owner taking cash out for personal use?",
+  "expected": [
+   "trader-desk/expenses-and-drawings"
+  ]
+ },
+ {
+  "question": "chai pani ka kharcha",
+  "expected": [
+   "trader-desk/expenses-and-drawings"
+  ]
+ },
+ {
+  "question": "bhai ki dukaan ke liye nayi company add karni hai",
+  "expected": [
+   "companies-and-users/adding-a-company"
+  ]
+ },
+ {
+  "question": "How do I pay daily wages to labourers?",
+  "expected": [
+   "trader-desk/staff-wages-and-advances"
+  ]
+ },
+ {
+  "question": "mazdoor ki dihari kahan likhni hai",
+  "expected": [
+   "trader-desk/staff-wages-and-advances"
+  ]
+ },
+ {
+  "question": "worker ne advance liya 5000, salary se kaatna hai",
+  "expected": [
+   "trader-desk/staff-wages-and-advances"
+  ]
+ },
+ {
+  "question": "add new staf member wages",
+  "expected": [
+   "trader-desk/staff-wages-and-advances"
+  ]
+ },
+ {
+  "question": "How do I set up a walk-in customer for cash sales?",
+  "expected": [
+   "trader-desk/setup-and-settings"
+  ]
+ },
+ {
+  "question": "default cash account kaise set karun",
+  "expected": [
+   "trader-desk/setup-and-settings"
+  ]
+ },
+ {
+  "question": "How do I enter opening balances of customers from my old register?",
+  "expected": [
+   "trader-desk/opening-balances"
+  ]
+ },
+ {
+  "question": "purane khaate ka baqaya kaise dalun system mein",
+  "expected": [
+   "trader-desk/opening-balances"
+  ]
+ },
+ {
+  "question": "How do I import opening stock from a CSV file?",
+  "expected": [
+   "trader-desk/opening-stock-import"
+  ]
+ },
+ {
+  "question": "mere paas excel mein purana sara record hai, import ho sakta hai?",
+  "expected": [
+   "trader-desk/excel-workbook-import"
+  ]
+ },
+ {
+  "question": "excel import error row 15",
+  "expected": [
+   "trader-desk/excel-workbook-import"
+  ]
+ },
+ {
+  "question": "Which warehouse does Trader Desk use and how do I change it?",
+  "expected": [
+   "trader-desk/setup-and-settings"
+  ]
+ },
+ {
+  "question": "kg unit set nahi hai items mein",
+  "expected": [
+   "trader-desk/setup-and-settings",
+   "stock/items-and-units",
+   "trader-desk/excel-workbook-import"
+  ]
+ },
+ {
+  "question": "How do I open the till in the morning with opening cash?",
+  "expected": [
+   "point-of-sale/opening-the-till"
+  ]
+ },
+ {
+  "question": "till kholna hai subha 5000 cash se",
+  "expected": [
+   "point-of-sale/opening-the-till"
+  ]
+ },
+ {
+  "question": "pos open nhi ho rha profile error",
+  "expected": [
+   "point-of-sale/pos-profile"
+  ]
+ },
+ {
+  "question": "How do I set up a POS profile for my counter?",
+  "expected": [
+   "point-of-sale/pos-profile"
+  ]
+ },
+ {
+  "question": "How do I sell loose items by weight at the POS?",
+  "expected": [
+   "point-of-sale/selling-at-the-till"
+  ]
+ },
+ {
+  "question": "pos pe customer ka naam kaise dalun",
+  "expected": [
+   "point-of-sale/selling-at-the-till"
+  ]
+ },
+ {
+  "question": "Can the cashier give a discount at the till?",
+  "expected": [
+   "point-of-sale/selling-at-the-till"
+  ]
+ },
+ {
+  "question": "customer ne card se pay kiya aur kuch cash, split kaise",
+  "expected": [
+   "point-of-sale/selling-at-the-till"
+  ]
+ },
+ {
+  "question": "How do I close the till and count the cash at night?",
+  "expected": [
+   "point-of-sale/closing-the-till"
+  ]
+ },
+ {
+  "question": "shift band karni hai cash gin ke",
+  "expected": [
+   "point-of-sale/closing-the-till"
+  ]
+ },
+ {
+  "question": "closing mein cash 300 kam aa raha hai",
+  "expected": [
+   "point-of-sale/closing-the-till"
+  ]
+ },
+ {
+  "question": "forgot to close till yesterday what now",
+  "expected": [
+   "point-of-sale/closing-the-till"
+  ]
+ },
+ {
+  "question": "pos returns how",
+  "expected": [
+   "point-of-sale/selling-at-the-till",
+   "selling/returns-and-credit-notes",
+   "point-of-sale/returns"
+  ]
+ },
+ {
+  "question": "How do I create a sales invoice for a wholesale customer?",
+  "expected": [
+   "selling/sales-invoice",
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "bill banana hai dukandar ke liye invoice",
+  "expected": [
+   "selling/sales-invoice",
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "How do I add a new customer with phone number?",
+  "expected": [
+   "selling/customers"
+  ]
+ },
+ {
+  "question": "Customer returned 2 kg of spoiled raisins, how do I record the return?",
+  "expected": [
+   "selling/returns-and-credit-notes"
+  ]
+ },
+ {
+  "question": "maal wapis aya customer se credit note kaise",
+  "expected": [
+   "selling/returns-and-credit-notes"
+  ]
+ },
+ {
+  "question": "invoice cancel krna hai",
+  "expected": [
+   "selling/sales-invoice",
+   "trader-desk/quick-sale"
+  ]
+ },
+ {
+  "question": "How do I create a purchase invoice?",
+  "expected": [
+   "buying/purchase-invoice"
+  ]
+ },
+ {
+  "question": "naya supplier add karna hai",
+  "expected": [
+   "buying/suppliers"
+  ]
+ },
+ {
+  "question": "How do I return goods to a supplier?",
+  "expected": [
+   "buying/purchase-invoice",
+   "buying/returns"
+  ]
+ },
+ {
+  "question": "supplier ka bill ki payment adhi di hai",
+  "expected": [
+   "buying/paying-suppliers",
+   "trader-desk/payments"
+  ]
+ },
+ {
+  "question": "How do I add a new item that's sold by the kg?",
+  "expected": [
+   "stock/items-and-units"
+  ]
+ },
+ {
+  "question": "item ko piece aur kg dono mein bechna hai",
+  "expected": [
+   "stock/items-and-units"
+  ]
+ },
+ {
+  "question": "How do I add a second warehouse for the godown?",
+  "expected": [
+   "stock/warehouses"
+  ]
+ },
+ {
+  "question": "stock ledger report kahan hai",
+  "expected": [
+   "stock/stock-reports",
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "How do I do a physical stock count and fix differences?",
+  "expected": [
+   "stock/stock-reconciliation"
+  ]
+ },
+ {
+  "question": "stok balance report",
+  "expected": [
+   "stock/stock-reports",
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "How do I see the profit and loss for this financial year?",
+  "expected": [
+   "accounting/profit-and-loss-and-balance-sheet",
+   "trader-desk/today-tab",
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "balance sheet kaise niklegi",
+  "expected": [
+   "accounting/profit-and-loss-and-balance-sheet"
+  ]
+ },
+ {
+  "question": "How do I post a journal entry to correct a wrong account?",
+  "expected": [
+   "accounting/journal-entries"
+  ]
+ },
+ {
+  "question": "How do I add a new account in the chart of accounts?",
+  "expected": [
+   "accounting/chart-of-accounts"
+  ]
+ },
+ {
+  "question": "General ledger for cash account for June",
+  "expected": [
+   "accounting/general-ledger"
+  ]
+ },
+ {
+  "question": "How do I set the fiscal year to July to June?",
+  "expected": [
+   "accounting/fiscal-year"
+  ]
+ },
+ {
+  "question": "receivables aging report",
+  "expected": [
+   "accounting/receivable-and-payable",
+   "trader-desk/suppliers-and-customers-tab"
+  ]
+ },
+ {
+  "question": "nafa nuqsan ka hisaab",
+  "expected": [
+   "accounting/profit-and-loss-and-balance-sheet",
+   "trader-desk/today-tab",
+   "trader-desk/stock-and-profit-tab"
+  ]
+ },
+ {
+  "question": "company switch kaise karte hain",
+  "expected": [
+   "getting-started/switching-company"
+  ]
+ },
+ {
+  "question": "how 2 add cashier",
+  "expected": [
+   "companies-and-users/users-and-roles"
+  ]
+ },
+ {
+  "question": "naye ladke ko login dena hai sirf sale ke liye",
+  "expected": [
+   "companies-and-users/users-and-roles"
+  ]
+ },
+ {
+  "question": "What can the accountant role see vs a cashier?",
+  "expected": [
+   "companies-and-users/users-and-roles"
+  ]
+ },
+ {
+  "question": "password bhool gaya",
+  "expected": [
+   "companies-and-users/resetting-a-password"
+  ]
+ },
+ {
+  "question": "How do I change my own password?",
+  "expected": [
+   "getting-started/change-password"
+  ]
+ },
+ {
+  "question": "cashier ka password reset krna",
+  "expected": [
+   "companies-and-users/resetting-a-password"
+  ]
+ },
+ {
+  "question": "login nahi ho raha email sahi hai",
+  "expected": [
+   "getting-started/logging-in"
+  ]
+ },
+ {
+  "question": "where is trader desk, cant find in apps",
+  "expected": [
+   "getting-started/apps-screen-and-search"
+  ]
+ }
+]

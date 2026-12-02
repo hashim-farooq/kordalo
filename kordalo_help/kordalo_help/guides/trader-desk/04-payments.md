@@ -3,12 +3,14 @@ title: Paying Suppliers and Receiving from Customers in Trader Desk
 summary: How to record money paid to a supplier or received from a customer in Trader Desk, and how Kordalo matches it to open bills and invoices.
 app: trader_desk
 roles_any: [Accounts User, Accounts Manager]
-keywords: [pay supplier, receive payment, receive from customer, payment, adaigi, wasooli, raqam, naqd, cash, bank, advance, peshgi, udhaar settle, khata clear]
+keywords: [pay supplier, receive payment, receive from customer, payment, adaigi, wasooli, raqam, naqd, cash, bank, advance, peshgi, udhaar settle, khata clear, partial payment, part paid, customer paid, supplier paid, purana udhaar wapas]
 ---
 
 # Paying Suppliers and Receiving from Customers in Trader Desk
 
 **Where:** Trader Desk → **Pay Supplier** or **Receive from Customer** (top of the page). Also the **Pay** / **Receive** button on each row of the **Suppliers & Customers** tab.
+
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role (the Owner, Accountant and Trader presets). Cashiers use the Point of Sale instead.
 
 ## Paying a supplier
 

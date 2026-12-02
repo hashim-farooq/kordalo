@@ -3,12 +3,14 @@ title: Quick Sale
 summary: How to sell goods in Trader Desk, including walk-in customers, selling by amount, discounts, choosing which supplier's stock to sell, and cash or credit sales.
 app: trader_desk
 roles_any: [Accounts User, Accounts Manager]
-keywords: [quick sale, sell, sale, bikri, farokht, walk-in, cash sale, credit sale, udhaar, sell by amount, rupees, discount, riayat, supplier stock, customer invoice]
+keywords: [quick sale, sell, sale, bikri, farokht, walk-in, cash sale, credit sale, udhaar, sell by amount, rupees, discount, riayat, supplier stock, customer invoice, cancel sale, galat sale, ghalat entry, correct sale, wapsi, credit note, rate missing]
 ---
 
 # Quick Sale
 
 **Where:** Trader Desk → **Quick Sale** button (top of the page).
+
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role (the Owner, Accountant and Trader presets). Cashiers sell at the till (Point of Sale) instead.
 
 ## Recording a sale
 
@@ -22,7 +24,7 @@ Before you start: the items must already exist with **Maintain Stock** ticked, a
    - **Item**: choose the item. Kordalo fills **Rate (per unit)** with the item's selling price, if one is set.
    - **From supplier stock**: only shown when supplier tracking is on (see below).
    - **Quantity**: how much you sold, in the item's unit.
-   - **Rate (per unit)**: the price per unit. If no selling price is set for the item, this stays empty: type it, because a row with no rate is sold at zero.
+   - **Rate (per unit)**: the price per unit. If no selling price is set for the item, this stays empty: type it. Kordalo refuses to save a row with no rate.
    - **Or amount**: use this instead of Quantity to sell by rupee amount (see below).
    - **Discount**: a discount in rupees for this row (see below).
 6. Leave **Post the customer invoice** ticked.
@@ -75,15 +77,29 @@ To bill it later: click the Delivery Note number in the **Today** tab, click **C
 - **"Not enough stock of ... to complete this sale."**: you are selling more than is in stock (or in the chosen supplier's stock). Check the **Stock & Profit** tab, or record the purchase first. When supplier tracking is off, Quick Sale only sells from the **Default warehouse** (Setup tab, or **Stores**); stock in other warehouses is not used.
 - **"Supplier ... has no stock of ..."**: nothing has ever been bought from that supplier. Clear **From supplier stock** or choose another supplier.
 - **"Add at least one item with a quantity."**: each row needs a quantity, or an amount and a rate.
+- **"Enter a rate for ...; it would be sold for nothing."**: type the **Rate (per unit)** for that item. To have it filled in next time, set the item's selling price (see *Items and Units*).
 - **"... cannot be a fraction"**: the item's unit is whole numbers only (for example **Nos**). Sell whole quantities, or change the item's unit.
 - **"Unknown customer ..."**: create the customer first.
 - **"Item ... does not keep stock."** or **"is disabled"**: fix the item first.
 
 ## Correcting a sale
 
+A saved sale cannot be edited. Cancelling the Sales Invoice needs the **Accounts Manager** role (the Owner and Accountant presets have it; the Trader and Cashier presets do not).
+
+If you have Accounts Manager:
+
 1. Set the **To** date to the day of the sale, open the **Today** tab and click the document number in **Reference**.
 2. If money was received with it (**Received now into**), cancel that payment first: on the invoice, open the **Connections** section, click **Payment Entry**, open the payment and click **Cancel**. (If you skip this, the payment stays on the customer as an advance.)
 3. Back on the invoice, click **Cancel** and confirm. The stock comes back.
 4. Enter the sale again correctly.
 
-To take goods back from a customer after the sale, make a return instead: on the Sales Invoice click **Create** → **Return / Credit Note** (see *Returns and Credit Notes*).
+If you do not have Accounts Manager (for example the Trader preset):
+
+- Ask the owner or accountant to cancel the invoice as above, then enter the sale again yourself.
+- Or reverse it yourself with a return: open the invoice, click **Create** → **Return / Credit Note**, keep all items, **Save** and **Submit**. The stock comes back and the customer's balance goes down. Then enter the sale again correctly. If the customer had paid, the return leaves that money as an amount you owe the customer; refund it or use it on the new sale (see *Returns and Credit Notes*).
+
+A cashier at the till cannot cancel either; they make a return of the paid sale from **Recent Orders** (see *Selling at the Till*).
+
+A "Sale (no invoice)" is a **Delivery Note**. Users with Sales User or Stock User (the Trader preset) can cancel it: open it from **Reference** and click **Cancel**.
+
+To take goods back from a customer after the sale, make a return: on the Sales Invoice click **Create** → **Return / Credit Note** (see *Returns and Credit Notes*).

@@ -3,7 +3,7 @@ title: Accounts Receivable and Payable (Who Owes Whom)
 summary: How to see which customers owe you and which suppliers you owe, invoice by invoice and by age, and how this compares with Trader Desk balances.
 app: kordalo
 roles_any: [Accounts User, Accounts Manager, Auditor]
-keywords: [accounts receivable, accounts payable, debtors, creditors, udhaar, baqaya, outstanding, dues, wasooli list, ageing, overdue, customer balance, supplier balance, customer ledger summary]
+keywords: [accounts receivable, accounts payable, debtors, creditors, udhaar, baqaya, outstanding, dues, wasooli list, ageing, overdue, customer balance, supplier balance, customer ledger summary, customer and supplier, set off, hisaab barabar]
 ---
 
 # Accounts Receivable and Payable (Who Owes Whom)
@@ -38,3 +38,7 @@ Trader Desk → **Suppliers & Customers** shows the same balances in a simple ta
 ## Advances
 
 A customer who paid more than their invoices, or a supplier you paid in advance, shows a negative outstanding (in Trader Desk: status **Advance**). The party's total balance is correct, but the advance is not set against later invoices or bills by itself, so those still show as unpaid one by one. To match them, use **Get Advances Received** / **Get Advances Paid** on the new invoice, or the **Payment Reconciliation** tool (type `Payment Reconciliation` in the search bar). See *Receiving Payments* and *Paying Suppliers*.
+
+## Same person is a customer and a supplier
+
+Kordalo shows their customer balance in Accounts Receivable and their supplier balance in Accounts Payable, separately. To settle one against the other, make a Journal Entry with a **Creditors** row (**Party Type** Supplier, **Debit**) and a **Debtors** row (**Party Type** Customer, **Credit**) for the same amount. See *Journal Entries*.

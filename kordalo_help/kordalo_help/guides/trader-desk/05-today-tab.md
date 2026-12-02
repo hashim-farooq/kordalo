@@ -10,6 +10,8 @@ keywords: [today, aaj, daily summary, sales today, profit today, munafa, cash in
 
 **Where:** Trader Desk → **Today** tab.
 
+**Who can use this:** users with **Accounts User** and **Stock User**, or **Accounts Manager** (the Owner, Accountant and Trader presets). Cashiers use the Point of Sale instead.
+
 ## Seeing a different day
 
 The Today tab shows the day in the **To** box at the top of Trader Desk. To see yesterday or any other day, change **To**. The line under the tabs says which day you are looking at: "Figures for ... Balances are as at that day."

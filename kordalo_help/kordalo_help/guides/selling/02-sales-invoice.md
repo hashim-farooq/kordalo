@@ -3,7 +3,7 @@ title: Sales Invoice
 summary: How to make, submit and print a Sales Invoice in Kordalo, including taking stock out, discounts and cash sales.
 app: kordalo
 roles_any: [Accounts User, Accounts Manager, Sales User, Sales Manager]
-keywords: [sales invoice, bill, invoice, bikri, farokht, sale, bill banana, print invoice, update stock, discount, cash sale, credit sale, udhaar]
+keywords: [sales invoice, bill, invoice, bikri, farokht, sale, bill banana, print invoice, update stock, discount, cash sale, credit sale, udhaar, cancel invoice, amend, galat bill, net total, grand total, kul raqam]
 ---
 
 # Sales Invoice
@@ -25,7 +25,7 @@ Before you start you need the **Customer** and the **Items** already created (se
    - **Quantity**: how much.
    - **Rate**: price per unit. Kordalo fills it from the price list if a price is set.
    - **Amount** is worked out for you.
-6. Check the **Grand Total** at the bottom.
+6. Check the **Grand Total** at the bottom. **Net Total** is the item amounts after discounts, before taxes; **Grand Total** is Net Total plus taxes and charges, and is what the customer pays (shown as **Rounded Total** when rounding is on).
 7. Click **Save** (or press **Ctrl + S**). The invoice is now a **Draft**.
 8. Click **Submit** and confirm with **Yes**. The invoice is final.
 
@@ -62,8 +62,16 @@ On a submitted invoice, click the printer icon (or press **Ctrl + P**) to open t
 
 ## Fixing a submitted invoice
 
-A submitted invoice cannot be edited. Click **Cancel** and confirm, then click **Amend**. Kordalo makes a new draft copy (with "-1" after the number) that you can change, save and submit.
+A submitted invoice cannot be edited. Cancelling and amending a Sales Invoice needs the **Accounts Manager** role (the Owner and Accountant presets have it; the Trader and Cashier presets do not).
+
+With Accounts Manager: click **Cancel** and confirm, then click **Amend**. Kordalo makes a new draft copy (with "-1" after the number) that you can change, save and submit.
 
 If a payment was received against the invoice, cancelling the invoice does not cancel the payment. The payment is unlinked and stays on the customer's account as an advance, which you can use on the amended invoice (**Payments** tab → **Advance Payments** → **Get Advances Received**). If the payment itself was wrong, cancel that Payment Entry too.
 
 Cancelling an invoice that took stock out puts the stock back.
+
+Without Accounts Manager:
+
+- Ask the owner or accountant to cancel and amend it.
+- Or, as an Accounts User, reverse it with **Create** → **Return / Credit Note** and make a new correct invoice (see *Returns and Credit Notes*).
+- At the till, a cashier makes a return of a paid sale from **Recent Orders** → **Return** (see *Selling at the Till*).

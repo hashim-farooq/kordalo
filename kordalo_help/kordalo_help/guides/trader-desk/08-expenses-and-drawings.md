@@ -3,12 +3,14 @@ title: Cash Expenses and Owner Drawings
 summary: How to record shop expenses (rent, electricity, transport) and money the owner takes out, from the Trader Desk Expenses & Drawings tab.
 app: trader_desk
 roles_any: [Accounts User, Accounts Manager]
-keywords: [expense, kharcha, kharchay, rent, kiraya, bijli, electricity, transport, petrol, drawing, owner drawing, ghar kharch, personal use, cash out]
+keywords: [expense, kharcha, kharchay, rent, kiraya, bijli, electricity, gas, transport, rickshaw, kiraya gari, loading, palledari, petrol, chai, chai pani, tea, mehman, phone, mobile, stationery, repair, salary, tankhwah, which account, expense type, drawing, owner drawing, ghar kharch, personal use, cash out]
 ---
 
 # Cash Expenses and Owner Drawings
 
 **Where:** Trader Desk → **Expenses & Drawings** tab → **Add Expense** or **Owner Drawing**.
+
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role (the Owner, Accountant and Trader presets). Cashiers cannot.
 
 ## Adding an expense
 
@@ -25,11 +27,31 @@ Use this for money spent on running the business: rent, electricity, transport, 
 
 A green message "Entry recorded." appears and the entry shows in the table.
 
-The **Expense type** list shows all the company's expense accounts except stock-related ones (such as Cost of Goods Sold and Stock Adjustment). If the type you need is missing, ask your accountant to add an expense account (see *Chart of Accounts*).
+See *Which expense type to choose* below. The **Expense type** list shows all the company's expense accounts except stock-related ones (such as Cost of Goods Sold and Stock Adjustment). If the type you need is missing, ask your accountant to add an expense account (see *Chart of Accounts*).
 
 If it does not save: "Choose an expense account of ..." means **Expense type** is empty or wrong; "Enter an amount greater than zero." means the amount is missing.
 
-Staff wages are not entered here. Use the **Staff** tab (see *Daily Wages and Salary Advances*).
+Daily wages and salary advances for workers set up on the **Staff** tab are entered there, not here (see *Daily Wages and Salary Advances*).
+
+## Which expense type to choose
+
+The standard chart of accounts gives every new company these expense accounts. The list shows them with your company's short code at the end (for example `Office Rent - AB`).
+
+| Expense | Expense type |
+|---|---|
+| Shop or godown rent (kiraya) | **Office Rent** |
+| Electricity (bijli), gas, water | **Utility Expenses** |
+| Phone, mobile, internet | **Telephone Expenses** |
+| Tea, chai-pani, food for guests or customers | **Entertainment Expenses** |
+| Transport to deliver goods, rickshaw, loading (palledari), freight | **Freight and Forwarding Charges** |
+| Your own travel (bus fare, petrol for a trip) | **Travel Expenses** |
+| Monthly salary paid in one amount | **Salary** |
+| Shop repairs, cleaning | **Office Maintenance Expenses** |
+| Paper, receipt books, printing | **Print and Stationery** |
+| Bank charges | **Bank Charges** |
+| Anything else small | **Miscellaneous Expenses** |
+
+Daily wages and salary advances go on the **Staff** tab instead (it also posts to **Salary**).
 
 ## Recording an owner drawing
 

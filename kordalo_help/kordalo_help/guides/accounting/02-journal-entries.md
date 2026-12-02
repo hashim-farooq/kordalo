@@ -3,7 +3,7 @@ title: Journal Entries
 summary: How to make a Journal Entry for adjustments, transfers and other entries that are not invoices or payments.
 app: kordalo
 roles_any: [Accounts User, Accounts Manager]
-keywords: [journal entry, jv, journal voucher, adjustment, transfer, contra, cash to bank, debit, credit, naam, jama, opening entry, correction]
+keywords: [journal entry, jv, journal voucher, adjustment, transfer, contra, cash to bank, debit, credit, naam, jama, opening entry, correction, customer and supplier, same party, set off, adjust balance, hisaab barabar, khata adjust, len den]
 ---
 
 # Journal Entries
@@ -44,6 +44,20 @@ Rs 100,000 cash deposited into Meezan Bank:
 |---|---|---|
 | Meezan Bank - AB | 100,000 | |
 | Cash - AB | | 100,000 |
+
+## Same person is both your customer and your supplier
+
+If someone buys from you and also sells to you, Kordalo keeps two balances: what they owe you (as a customer) and what you owe them (as a supplier). To settle one against the other, make a Journal Entry:
+
+1. **Add Journal Entry**, **Entry Type** **Journal Entry**, check **Company** and **Posting Date**.
+2. Row 1: **Account** `Creditors - AB`, **Party Type** **Supplier**, **Party** the supplier, **Debit** the amount to set off.
+3. Row 2: **Account** `Debtors - AB`, **Party Type** **Customer**, **Party** the customer, **Credit** the same amount.
+4. In **User Remark** write, for example, "Set off customer balance against supplier balance".
+5. **Save** and **Submit**.
+
+Use the smaller of the two balances as the amount. Example: Ali owes you Rs 30,000 as a customer and you owe Ali Rs 50,000 as a supplier. Set off Rs 30,000: afterwards Ali owes you nothing and you owe Ali Rs 20,000.
+
+Both balances go down by the amount. To mark particular invoices or bills as settled, open each row (pencil icon) and choose **Reference Type** and **Reference Name**, or match them later with the **Payment Reconciliation** tool.
 
 ## Debit and credit in simple words
 

@@ -3,7 +3,7 @@ title: Fiscal Year
 summary: What the fiscal year is in Kordalo, how the next year is created, and how to add one by hand.
 app: kordalo
 roles_any: [Accounts Manager]
-keywords: [fiscal year, financial year, accounting year, saal, july to june, new year, year end, closing, maali saal]
+keywords: [fiscal year, financial year, accounting year, saal, july to june, new year, year end, closing, maali saal, not permitted, system manager]
 ---
 
 # Fiscal Year
@@ -22,7 +22,9 @@ About three days before the current fiscal year ends, Kordalo creates the next o
 
 ## Adding a fiscal year by hand
 
-You may need this to enter older records from before your first fiscal year. Only a **System Manager** (for example the owner) can add a fiscal year.
+Only a **System Manager** can add a fiscal year. The Owner preset has it; the Accountant preset does not, so an accountant must ask the owner. Others see "Not permitted".
+
+You may need this to enter older records from before your first fiscal year, or next year's dates before Kordalo creates the year.
 
 1. Open the **Fiscal Year** list and click **Add Fiscal Year**.
 2. **Year Name**: for example `2025-2026`.

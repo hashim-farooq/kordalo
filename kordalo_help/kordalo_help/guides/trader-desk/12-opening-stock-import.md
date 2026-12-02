@@ -3,16 +3,19 @@ title: Importing Opening Stock (CSV)
 summary: How to load the goods you have on your start date from a CSV file, per supplier and item, with cost and selling price.
 app: trader_desk
 roles_any: [Accounts User, Accounts Manager]
-keywords: [opening stock, purana maal, stock import, csv, upload stock, initial stock, godam maal, starting stock, selling price]
+keywords: [opening stock, purana maal, stock import, csv, upload stock, initial stock, godam maal, starting stock, selling price, valuation rate required, at row, stock manager, not permitted]
 ---
 
 # Importing Opening Stock (CSV)
 
 **Where:** Trader Desk → **Setup** tab → **Import Opening Stock**.
 
+**Who can use this:** users with the **Stock Manager** role (the Owner and Accountant presets). Without it the **Import Opening Stock** button is not shown.
+
 ## Before you start
 
-- You need the **Stock Manager** role (the Owner and Accountant presets have it). Without it the import stops with a permission message.
+- You need the **Stock Manager** role (the Owner and Accountant presets have it). Without it the **Import Opening Stock** button is hidden, and the import stops with "Posting opening stock needs the Stock Manager role. Ask the owner to add it to your user."
+- **Also update item selling prices** needs the **Sales Master Manager** role (also in the Owner and Accountant presets). Without it, untick that box: otherwise the import can fail on a new price, and then nothing is saved.
 - Create the items and suppliers first. Rows with an item or supplier Kordalo cannot find are skipped.
 - If you want supplier-wise stock, turn on **Track stock separately for each supplier** in Setup **before** importing.
 - If you keep your records in the trading Excel workbook, **Import Excel Workbook** does items, suppliers and stock in one step. See *Importing Your Excel Workbook*.
@@ -40,7 +43,7 @@ In Excel, save the sheet with **File → Save As → CSV**. If you use the tradi
 1. Open Trader Desk → **Setup** → **Import Opening Stock**.
 2. Set the **Date**: your start date (the same date you used for opening balances). It must be inside your fiscal year.
 3. Under **Opening stock CSV**, choose the file.
-4. Tick **Also update item selling prices** if your file has selling prices and you want them saved on the items.
+4. Tick **Also update item selling prices** if your file has selling prices and you want them saved on the items. Leave it unticked if you do not have the **Sales Master Manager** role.
 5. Click **Import**.
 
 A green message "Opening stock imported." appears. If some rows were skipped, a message lists the "Unknown suppliers" and "Unknown items". Create them and import a file with just those rows (importing the whole file again would add the other rows twice).
@@ -48,7 +51,7 @@ A green message "Opening stock imported." appears. If some rows were skipped, a 
 If nothing is imported:
 
 - **"No rows could be imported."**: no row had a known item and a quantity above zero.
-- **"Valuation Rate required for Item ... at row ..."**: a row has no cost. Fill in **Opening Cost / Unit** for every row and import again. Nothing was saved, so you can simply retry.
+- **"Valuation Rate required for Item ... at row ..."**: that item has no cost. Find the item named in the message in your file and fill in **Opening Cost / Unit** on its rows, then import again. Nothing was saved, so you can simply retry. The "row" number is not the Excel line: it counts the lines of the Stock Reconciliation Kordalo builds (one line per item and warehouse, after adding up duplicate rows and skipping unknown ones), so search for the item name instead.
 
 ## What happens
 

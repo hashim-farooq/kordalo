@@ -3,12 +3,14 @@ title: Stock and Profit by Supplier and Item (Stock & Profit Tab)
 summary: How to read stock quantities, stock value, sales, cost and profit per supplier and per item in Trader Desk.
 app: trader_desk
 roles_any: [Accounts User, Accounts Manager]
-keywords: [stock and profit, maal, stock, munafa, profit by item, profit by supplier, closing stock, average cost, loss, wastage, kami, margin]
+keywords: [stock and profit, maal, stock, munafa, profit by item, profit by supplier, closing stock, average cost, loss, wastage, kami, margin, stock left, remaining stock, cost calculation, different rates]
 ---
 
 # Stock and Profit by Supplier and Item (Stock & Profit Tab)
 
 **Where:** Trader Desk → **Stock & Profit** tab.
+
+**Who can use this:** users with **Accounts User** and **Stock User**, or **Accounts Manager** (the Owner, Accountant and Trader presets). Cashiers use the Point of Sale instead.
 
 ## Choosing how to group
 

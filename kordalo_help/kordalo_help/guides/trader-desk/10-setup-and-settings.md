@@ -3,12 +3,14 @@ title: Trader Desk Setup and Settings
 summary: What each Trader Desk setting does (supplier-wise stock, average cost, walk-in customer, default cash account, default warehouse) and who can change them.
 app: trader_desk
 roles_any: [Accounts Manager]
-keywords: [setup, settings, supplier ownership, supplier wise stock, track stock per supplier, average cost, moving average, walk-in customer, counter customer, default cash, default warehouse, godam]
+keywords: [setup, settings, supplier ownership, supplier wise stock, track stock per supplier, average cost, moving average, fifo, valuation method, lagat, walk-in customer, counter customer, default cash, default warehouse, godam, har supplier ka stock alag, separate stock per supplier]
 ---
 
 # Trader Desk Setup and Settings
 
 **Where:** Trader Desk → **Setup** tab.
+
+**Who can use this:** anyone who can open Trader Desk can view this tab, but only an **Accounts Manager** or **System Manager** (the Owner and Accountant presets) can change the settings.
 
 ## Each company has its own settings
 
@@ -33,11 +35,20 @@ Turn it on **before** you enter opening stock and purchases. Stock already in th
 
 ## Calculate average cost automatically
 
-When ticked, every purchase updates the item's weighted-average cost, and every sale and loss is valued at that average. This is usually what traders expect.
+Moving Average means every purchase updates the item's weighted-average cost, and every sale and loss is valued at that average. When ticked, Trader Desk sets the **Default Valuation Method** in Stock Settings to **Moving Average**. The company's own **Default Stock Valuation Method** must also say Moving Average (see *How stock cost is worked out* below). Saving it needs the **Stock Manager** role. If stock transactions already exist, Kordalo refuses with "Can't change the valuation method, as there are transactions against some items which do not have its own valuation method", so set it before you start.
 
-This setting changes the **Default Valuation Method** in Stock Settings to **Moving Average** for the whole site, not just this company. Saving it needs the **Stock Manager** role. If stock transactions already exist, Kordalo refuses with "Can't change the valuation method, as there are transactions against some items which do not have its own valuation method", so set it before you start.
+The tick shows whether Stock Settings already uses Moving Average. Unticking it does not switch the method back, so after saving the box is ticked again.
 
-The tick shows whether the site already uses Moving Average. Unticking it does not switch the method back, so after saving the box is ticked again.
+## How stock cost is worked out
+
+Kordalo values stock with **FIFO** (first in, first out) by default: setup sets every company's **Default Stock Valuation Method** to FIFO, and each sale is costed at the price of the oldest stock in hand. With **Moving Average**, each sale is costed at the current average cost instead.
+
+For each item Kordalo uses, in this order:
+
+1. The item's own **Valuation Method** (item → **Inventory** tab). Items created by **Import Excel Workbook** are set to **Moving Average**.
+2. Otherwise the company's **Default Stock Valuation Method** (Company record → **Stock and Manufacturing** tab).
+
+The company setting is used before the Stock Settings one. So after ticking **Calculate average cost automatically**, check the company's **Default Stock Valuation Method** too; if it still says **FIFO**, ask an Accounts Manager or System Manager to change it to **Moving Average** before the first purchase.
 
 ## Walk-in customer
 

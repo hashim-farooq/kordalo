@@ -3,7 +3,7 @@ title: Selling at the Till
 summary: How to make a sale on the Point of Sale screen, from choosing the customer and items to taking payment and printing the receipt.
 app: kordalo
 roles_any: [Sales User, Sales Manager, Accounts User, Accounts Manager]
-keywords: [pos, point of sale, till, counter sale, cash sale, checkout, receipt, rasid, barcode, scan, change, discount, new order, recent orders]
+keywords: [pos, point of sale, till, counter sale, cash sale, checkout, receipt, rasid, barcode, scan, change, discount, new order, recent orders, split payment, part cash, cash and card, do tarah payment, return, wapsi, refund, paise wapas, loose, weight, kg, customer name, select customer, customer naam]
 ---
 
 # Selling at the Till
@@ -17,10 +17,18 @@ keywords: [pos, point of sale, till, counter sale, cash sale, checkout, receipt,
 3. **Quantity**: click the item in the cart to open **Item Details**, and change **Quantity** (for example 2.5 for 2.5 Kg). You can also use the number pad.
 4. Repeat for every item. Check the **Grand Total**.
 5. Click **Checkout**.
-6. Click the payment method (for example **Cash**) and type the amount the customer gave. If the customer gave more than the bill, Kordalo shows the **Change Amount** to give back; if less, it shows the **Remaining Amount**.
+6. The full bill is usually already filled into the default payment method (for example **Cash**), which is selected. Type the amount the customer gave. If the customer gave more than the bill, Kordalo shows the **Change Amount** to give back; if less, it shows the **Remaining Amount**.
 7. Click **Complete Order**.
 
 The sale is saved and submitted, and the stock goes down.
+
+## Splitting a payment (part cash, part card or bank)
+
+1. After **Checkout**, the default method (for example **Cash**) is already selected and shows the full bill. Change its amount to what was paid that way, for example 600 of a 1,000 bill. (If it is not selected, click it once; clicking a selected method again unselects it.)
+2. Click the second method. Kordalo fills in the **Remaining Amount** (400) for you, as long as that method's amount is empty. Change it if needed.
+3. Check that **Paid Amount** matches the **Grand Total**, then click **Complete Order**.
+
+Only the payment methods in your POS Profile's **Payment Methods** table are shown. The ready-made profile has only **Cash**; ask the manager to add another method (see *POS Profile*).
 
 ## After the sale: receipt and next customer
 
@@ -42,9 +50,21 @@ You can also click **New Invoice** at the top at any time to start a new sale.
 1. Click **Recent Orders** at the top.
 2. The status filter next to the search box starts on **Draft**. Change it to **Paid** to see completed sales.
 3. Search by invoice number or customer name.
-4. Click a sale to see it. Then click **Print Receipt** to print it again, or **Return** to start a return for it.
+4. Click a sale to see it. Then click **Print Receipt** to print it again, or **Return** to take goods back.
 
 Click **Hide Recent Orders** to go back to selling.
+
+## Returning a sale (refund at the till)
+
+A cashier cannot cancel a sale, but can make a return of it.
+
+1. Click **Recent Orders**, change the status filter from **Draft** to **Paid**, and click the sale.
+2. Click **Return**. The **Return** button only shows for fully paid sales (not for Unpaid, Partly Paid or Overdue ones, or for a return).
+3. The cart opens with a return for that sale: the same items with minus quantities. To return only some goods, click an item you are not taking back and press **Remove** on the number pad, or change its **Quantity** (keep it a minus number).
+4. Click **Checkout**. The payment screen shows the refund as a minus amount in the payment method used for the sale. If you changed the items, make the amount match the new **Grand Total**.
+5. Give the customer the money back and click **Complete Order**.
+
+The returned goods go back into stock, and the return shows with status **Return** in **Recent Orders**. If all items of a sale were already returned, you see "All the items have been already returned."
 
 ## Common messages
 

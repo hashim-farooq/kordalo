@@ -10,6 +10,8 @@ keywords: [wages, daily wage, mazdoori, dihari, tankhwah, salary, staff, worker,
 
 **Where:** Trader Desk → **Staff** tab.
 
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role; adding employees and saving daily wages also need **HR User** (the Owner, Accountant and Trader presets have all of these). Cashiers cannot.
+
 ## Who appears on the Staff tab
 
 The Staff tab lists every **Employee** of the selected company whose **Status** is **Active**. If it says "No active employees.", add your workers as Employees first (see below).

@@ -688,7 +688,7 @@ class TraderDesk {
 			};
 		}
 		this.$content.find(".td-opening").on("click", () => this.opening_balances());
-		if (!this.ctx.can_post_stock) {
+		if (!this.ctx.settings.can_post_stock) {
 			// Posting opening stock needs Stock Manager; don't offer what would fail.
 			this.$content.find(".td-import, .td-workbook").hide();
 		}

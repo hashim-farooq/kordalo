@@ -3,12 +3,14 @@ title: Supplier and Customer Balances (Suppliers & Customers Tab)
 summary: How to read supplier and customer balances in Trader Desk, what Payable, To Receive, Advance and Settled mean, and how to open a party's ledger.
 app: trader_desk
 roles_any: [Accounts User, Accounts Manager]
-keywords: [supplier balance, customer balance, khata, udhaar, baqaya, payable, receivable, debtors, creditors, ledger, statement, advance, download csv]
+keywords: [supplier balance, customer balance, khata, udhaar, baqaya, payable, receivable, debtors, creditors, ledger, statement, advance, download csv, kitna dena baqi, kitna lena baqi, outstanding, owe, who owes]
 ---
 
 # Supplier and Customer Balances (Suppliers & Customers Tab)
 
 **Where:** Trader Desk → **Suppliers & Customers** tab.
+
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role (the Owner, Accountant and Trader presets). Cashiers use the Point of Sale instead.
 
 ## Switching between suppliers and customers
 

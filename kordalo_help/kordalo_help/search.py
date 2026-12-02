@@ -56,7 +56,6 @@ SYNONYMS: dict[str, str] = {
 	"khareed": "purchase buy",
 	"khareeda": "purchase buy",
 	"kharida": "purchase buy",
-	"liye": "purchase bought",
 	"kharcha": "expense",
 	"kharche": "expense",
 	"kiraya": "rent expense",

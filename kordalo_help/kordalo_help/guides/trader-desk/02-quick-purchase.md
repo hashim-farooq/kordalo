@@ -10,6 +10,8 @@ keywords: [quick purchase, buy, purchase, khareed, khareedari, maal aaya, goods 
 
 **Where:** Trader Desk → **Quick Purchase** button (top of the page).
 
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role (the Owner, Accountant and Trader presets). Cashiers use the Point of Sale instead.
+
 ## Recording a purchase
 
 Before you start: the supplier and the items must already exist in Kordalo (Quick Purchase cannot create them), and each item must have **Maintain Stock** ticked. See *Suppliers* and *Items and Units*.

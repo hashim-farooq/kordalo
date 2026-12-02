@@ -10,6 +10,8 @@ keywords: [opening balance, purana khata, old balance, previous balance, udhaar,
 
 **Where:** Trader Desk → **Setup** tab → **Enter Opening Balances**.
 
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role (the Owner, Accountant and Trader presets). Cashiers use the Point of Sale instead.
+
 ## When to use this
 
 When you start using Kordalo, your old khata already has balances: money you owe suppliers and money customers owe you. Enter these once, dated on (or just before) your start date. After that, enter only new trades and payments.

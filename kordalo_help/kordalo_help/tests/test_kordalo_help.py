@@ -422,7 +422,12 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertIn('<guide title="Make a Quotation"', library["text"])
 		self.assertEqual(library["cache_control"], {"type": "ephemeral", "ttl": "1h"})
 		self.assertEqual(request["messages"][0]["role"], "user")
-		self.assertEqual(request["messages"][-1], {"role": "user", "content": "create a quotation"})
+		last = request["messages"][-1]
+		self.assertEqual(last["role"], "user")
+		self.assertTrue(last["content"].endswith("create a quotation"))
+		self.assertIn("[Roles of the person asking: ", last["content"])
+		self.assertIn("System Manager", last["content"])
+		self.assertNotIn("Administrator", last["content"])
 		self.assertNotIn("system", {m["role"] for m in request["messages"]})
 		self.assertEqual([s["title"] for s in result["sources"]], ["Make a Quotation"])
 

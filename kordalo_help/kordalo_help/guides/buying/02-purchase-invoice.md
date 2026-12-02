@@ -3,7 +3,7 @@ title: Purchase Invoice (Supplier Bill)
 summary: How to record a supplier's bill in Kordalo with a Purchase Invoice, receive the stock with it, mark it paid, and return goods.
 app: kordalo
 roles_any: [Accounts User, Accounts Manager, Purchase User, Purchase Manager]
-keywords: [purchase invoice, supplier bill, vendor bill, khareed, khareedari, purchase, bill, maal aaya, update stock, debit note, purchase return, wapsi]
+keywords: [purchase invoice, supplier bill, vendor bill, khareed, khareedari, purchase, bill, maal aaya, update stock, debit note, purchase return, wapsi, wrong rate, galat rate, rate difference, overcharged, ziada rate]
 ---
 
 # Purchase Invoice (Supplier Bill)
@@ -59,3 +59,16 @@ Click **Cancel** and confirm, then **Amend** to make a corrected copy, save and 
 If you already paid against the bill, cancelling the bill does not cancel the payment: the payment is unlinked and stays as an advance to the supplier. Use it on the amended bill (**Payments** tab → **Advance Payments** → **Get Advances Paid**), or cancel that Payment Entry too if it was wrong.
 
 Cancelling a bill that received stock also removes that stock, which fails if the stock was already sold and there is not enough left.
+
+## Wrong rate on a bill after the goods were sold
+
+If the supplier charged too much and the goods are already sold, cancelling the bill fails (the stock is no longer there). Reduce the bill with a Debit Note for the difference instead:
+
+1. Open the submitted Purchase Invoice.
+2. Click **Create** → **Return / Debit Note**.
+3. **Untick Update Stock**, so no goods leave stock.
+4. Keep only the item with the wrong rate. Leave its quantity as the original quantity in minus (for example -10), and change **Rate** to the overcharge per unit (for example 20 if you were billed 120 instead of 100).
+5. If the bill is not yet paid, untick **Update Outstanding for Self** so the difference comes off that bill. If it is already paid, keep it ticked; the supplier then owes you the difference.
+6. Save and **Submit**.
+
+What you owe the supplier goes down by the difference. Because the goods were already sold, their cost in your reports does not change; ask your accountant if you want the cost corrected too. If the bill was too low (you owe more), ask your accountant to record the extra amount.
