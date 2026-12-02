@@ -16,7 +16,7 @@ keywords: [customer, gahak, khareedar, party, new customer, add customer, walk-i
 2. Click **Add Customer**. A small quick-entry window opens.
 3. Type the **Customer Name** (the shop or person's name).
 4. Set **Customer Type**: **Company** (a business), **Individual** (a person) or **Partnership**.
-5. Optionally fill **Primary Contact Details** (**First Name**, **Email Id**, **Mobile Number**) and **Primary Address Details** (**Address Line 1**, **City**, **Country**). If you type an address or city, **Country** becomes required.
+5. Optionally fill **Primary Contact Details** (**First Name**, **Email Id**, **Mobile Number**) and **Primary Address Details** (**Address Line 1**, **City**, **Country**). If you fill any one of **Address Line 1**, **City** or **Country**, the other two become required too; leave all three empty to skip the address.
 6. Click **Save**. To fill in more details (tax number, credit limit), click **Edit Full Form** instead.
 
 **Customer Name** and **Customer Type** are the only required fields.

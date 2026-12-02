@@ -45,7 +45,7 @@ If a report says a date is not in any fiscal year, or shows nothing, check the f
 
 ## Showing more detail
 
-Click the arrow next to a group (for example **Indirect Expenses**) to open the accounts inside it. Click an amount to see the entries behind it in the General Ledger.
+Click the arrow next to a group (for example **Indirect Expenses** in Profit and Loss, or **Current Assets** in the Balance Sheet) to open the accounts inside it. Click an amount to see the entries behind it in the General Ledger.
 
 ## Exporting
 

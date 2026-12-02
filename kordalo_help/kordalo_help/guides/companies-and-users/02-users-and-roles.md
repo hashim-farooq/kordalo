@@ -33,9 +33,9 @@ Kordalo support uses four presets. You can tick the same roles yourself:
 
 | Preset | For | Roles |
 |---|---|---|
-| **Owner** | Everything, including users and settings | System Manager, Accounts Manager, Accounts User, Sales Manager, Sales User, Purchase Manager, Purchase User, Stock Manager, Stock User, Item Manager, Report Manager |
-| **Accountant** | Companies, accounts, buying, selling, stock and reports | Accounts Manager, Accounts User, Auditor, Sales Manager, Sales User, Purchase Manager, Purchase User, Stock Manager, Stock User, Item Manager, Report Manager |
-| **Trader** | Trader Desk: buying, selling, payments, stock | Accounts User, Sales User, Purchase User, Stock User |
+| **Owner** | Everything, including users and settings | System Manager, Accounts Manager, Accounts User, Sales Manager, Sales User, Purchase Manager, Purchase User, Stock Manager, Stock User, Item Manager, Report Manager, Sales Master Manager, Purchase Master Manager, HR User |
+| **Accountant** | Companies, accounts, buying, selling, stock and reports | Accounts Manager, Accounts User, Auditor, Sales Manager, Sales User, Purchase Manager, Purchase User, Stock Manager, Stock User, Item Manager, Report Manager, Sales Master Manager, Purchase Master Manager, HR User |
+| **Trader** | Trader Desk: buying, selling, payments, stock | Accounts User, Sales User, Purchase User, Stock User, HR User |
 | **Cashier** | Point of Sale: open the till, sell, close and count cash | Sales User, Stock User |
 
 Notes:
@@ -43,10 +43,7 @@ Notes:
 - **Trader Desk** needs **Accounts User** (or Accounts Manager). Changing Trader Desk settings and importing the Excel workbook needs **Accounts Manager**.
 - Only **System Manager** can add users and change roles. Give it only to the owner.
 - **Cashiers:** on sites created with Point of Sale, the **Sales User** role can open and close the till and make its sales. Users Kordalo support creates with the Cashier preset are also added to the POS Profile; a cashier you add yourself must be added to the POS Profile's **Applicable for Users** table by hand (see *POS Profile*). If a cashier sees "Insufficient Permission for POS Profile", see *Opening the Till*.
-- **Roles none of the presets include.** Add them by hand when needed:
-  - **Purchase Master Manager**: needed to add new suppliers (and supplier prices).
-  - **Sales Master Manager**: needed to add or change selling prices (Item Price).
-  - **HR User**: needed to add employees and save daily wages in Trader Desk.
+- **Purchase Master Manager** (add suppliers) and **Sales Master Manager** (selling prices) are in the Owner and Accountant presets only; **HR User** (employees, daily wages) is in Owner, Accountant and Trader.
 - **Stock Manager** is needed for Stock Reconciliation (stock counts and opening stock). The Trader and Cashier presets do not have it.
 - **Item Manager** is needed to add items, warehouses and units. The Trader and Cashier presets do not have it.
 
