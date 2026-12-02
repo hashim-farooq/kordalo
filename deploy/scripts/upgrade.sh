@@ -6,6 +6,7 @@ source "$(dirname "$0")/lib.sh"
 load_env
 NEW="${1:?usage: upgrade.sh <release tag, e.g. v1.2.0>}"
 OLD="$KORDALO_VERSION"
+ensure_admin_domain
 
 echo "==> Safety backup before upgrading $OLD -> $NEW"
 if [ -n "${RESTIC_REPOSITORY:-}" ]; then bash scripts/backup.sh
@@ -20,10 +21,16 @@ docker compose up -d
 for s in $(list_sites); do
   echo "==> Migrating $s"
   bench --site "$s" migrate
+  [ "$s" = "$ADMIN_DOMAIN" ] && continue
   if ! bench --site "$s" list-apps | grep -q "^trader_desk"; then
     echo "==> Installing Trader Desk on $s"
     bench --site "$s" install-app trader_desk
   fi
+  if ! bench --site "$s" list-apps | grep -q "^kordalo_help"; then
+    echo "==> Installing Help on $s"
+    bench --site "$s" install-app kordalo_help
+  fi
 done
+create_admin_site
 docker compose restart
 echo "Upgraded to $NEW. Rollback (if needed): restore the pre-upgrade backup with $OLD."

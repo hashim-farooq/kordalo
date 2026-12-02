@@ -1,0 +1,52 @@
+---
+title: Trader Desk Overview
+summary: What Trader Desk is, who can open it, what each tab and button does, and how the Company, From and To boxes work.
+app: trader_desk
+roles_any: [Accounts User, Accounts Manager]
+keywords: [trader desk, dashboard, tabs, overview, dukaan, karobar, hisaab, daily work, from date, to date]
+---
+
+# Trader Desk Overview
+
+**Where:** Apps screen → **Trader Desk** (address ending in `/app/trader-desk`).
+
+## What Trader Desk is for
+
+Trader Desk is one page for a trader's daily work: buying goods, selling goods, paying suppliers, collecting from customers, cash expenses and staff wages. Behind every button it creates the normal Kordalo records (Sales Invoice, Purchase Invoice, Payment Entry, Journal Entry, stock entries). So your stock, ledgers and all Kordalo reports always match what you enter in Trader Desk.
+
+## Who can open Trader Desk
+
+You need one of these roles: **Accounts User**, **Accounts Manager** or **System Manager**. The Owner, Accountant and Trader user presets all include Accounts User. The Cashier preset does not: cashiers use the till (Point of Sale) instead.
+
+The **Today** and **Stock & Profit** tabs also need the **Stock User** role (Accounts Managers do not need it), because they read the stock ledger.
+
+Only an **Accounts Manager** or **System Manager** can change the settings on the **Setup** tab and import an Excel workbook.
+
+## The boxes at the top: Company, From, To
+
+- **Company**: which company you are working in. All tabs and buttons use this company. See *Switching Company*.
+- **From** and **To**: the period for the tabs. They start as the first day of this month and today.
+
+The **Today** tab and the **Staff** tab use the **To** date as "the day". The **Suppliers & Customers**, **Stock & Profit** and **Expenses & Drawings** tabs use the whole From–To period.
+
+## The buttons at the top
+
+- **Quick Sale**: sell goods to a customer. See *Quick Sale*.
+- **Quick Purchase**: buy goods from a supplier. See *Quick Purchase*.
+- **Pay Supplier**: record money you paid a supplier. See *Paying Suppliers and Receiving from Customers in Trader Desk*.
+- **Receive from Customer**: record money a customer paid you.
+
+## The tabs
+
+- **Today**: the day's sales, cost, profit, cash and who owes whom, plus a list of the day's trades.
+- **Suppliers & Customers**: each supplier's or customer's opening balance, bills or invoices, payments and closing balance, with **Pay**/**Receive** and **Ledger** buttons.
+- **Stock & Profit**: stock and profit by supplier, by item, or by supplier and item.
+- **Expenses & Drawings**: cash expenses (rent, electricity, transport) and money the owner takes out.
+- **Staff**: daily wages and salary advances.
+- **Setup**: settings for this company, opening balances, opening stock and Excel import.
+
+Each tab has its own guide.
+
+## Clicking a reference
+
+Most tables show a **Reference** column with a document number (for example a Sales Invoice or Journal Entry). Click it to open the full Kordalo document, where you can print it, see its ledger entries, or cancel it.

@@ -10,6 +10,7 @@
 |---|---|
 | `kordalo/`, `banking/`, `pyproject.toml`, … | The Kordalo app (a Frappe app). **Generated** from the upstream engine by `tools/rebrand`. |
 | `trader_desk/` | **Trader Desk**, our own Frappe app (not generated): quick purchases and sales, supplier-wise stock and profit, supplier/customer balances, expenses and daily wages, at *Desk → Trader Desk*. Kept by the upstream sync and installed alongside `kordalo` on every site. |
+| `kordalo_control/` | **Admin panel**, our own Frappe app installed only on `admin.kordalo.com`: create client sites (database, setup wizard, Trader Desk, POS, owner login), manage their users, suspend/resume. Sites are created by the `provisioner` service, the only one with the database root password. |
 | `tools/rebrand/` | `rebrand.py` (regenerates the app from upstream), `check.py` (guards against leftover old names), `patch_frappe.py` (framework compatibility patch), logos, and `upstream.env` (pinned upstream versions). |
 | `docker/` | Production image (`docker build -f docker/Containerfile .`). |
 | `deploy/` | Everything to run Kordalo on a Hetzner server. Start with [deploy/README.md](deploy/README.md). |

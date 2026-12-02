@@ -1,0 +1,253 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:domain",
+ "creation": "2026-12-02 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company_name",
+  "subdomain",
+  "domain",
+  "column_break_main",
+  "status",
+  "country",
+  "currency",
+  "fy_start_month",
+  "company_abbr",
+  "features_section",
+  "trader_desk",
+  "column_break_features",
+  "pos",
+  "owner_section",
+  "owner_full_name",
+  "owner_email",
+  "column_break_owner",
+  "owner_password",
+  "users_section",
+  "users",
+  "activity_section",
+  "companies",
+  "users_count",
+  "column_break_activity",
+  "last_active",
+  "stats_updated_on",
+  "log_section",
+  "provisioned_on",
+  "provision_log"
+ ],
+ "fields": [
+  {
+   "bold": 1,
+   "description": "The client's company, e.g. Butt Dry Fruits & Co.",
+   "fieldname": "company_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Business name",
+   "reqd": 1
+  },
+  {
+   "description": "Letters, digits and hyphens. The site will be at <b>[name].kordalo.com</b>.",
+   "fieldname": "subdomain",
+   "fieldtype": "Data",
+   "label": "Web address",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "domain",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Site",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Queued",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Queued\nCreating\nActive\nFailed\nSuspended",
+   "read_only": 1
+  },
+  {
+   "default": "Pakistan",
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country",
+   "reqd": 1
+  },
+  {
+   "default": "PKR",
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "reqd": 1
+  },
+  {
+   "default": "July",
+   "fieldname": "fy_start_month",
+   "fieldtype": "Select",
+   "label": "Financial year starts in",
+   "options": "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember",
+   "reqd": 1
+  },
+  {
+   "description": "Short code added to account names. Leave empty to use the initials.",
+   "fieldname": "company_abbr",
+   "fieldtype": "Data",
+   "label": "Company abbreviation"
+  },
+  {
+   "fieldname": "features_section",
+   "fieldtype": "Section Break",
+   "label": "Features"
+  },
+  {
+   "default": "1",
+   "description": "Quick buying and selling, supplier balances, supplier-wise stock and profit, expenses, daily wages.",
+   "fieldname": "trader_desk",
+   "fieldtype": "Check",
+   "label": "Trader Desk"
+  },
+  {
+   "fieldname": "column_break_features",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "A ready POS profile (cash, main store) for counter sales.",
+   "fieldname": "pos",
+   "fieldtype": "Check",
+   "label": "Point of Sale"
+  },
+  {
+   "description": "This person can log in as soon as the site is ready and can add more users themselves.",
+   "fieldname": "owner_section",
+   "fieldtype": "Section Break",
+   "label": "First user (owner)"
+  },
+  {
+   "fieldname": "owner_full_name",
+   "fieldtype": "Data",
+   "label": "Full name"
+  },
+  {
+   "fieldname": "owner_email",
+   "fieldtype": "Data",
+   "label": "Email (login)",
+   "options": "Email"
+  },
+  {
+   "fieldname": "column_break_owner",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "At least 8 characters. Kept only until the site is created; they can change it after logging in.",
+   "fieldname": "owner_password",
+   "fieldtype": "Password",
+   "label": "Password"
+  },
+  {
+   "fieldname": "users_section",
+   "fieldtype": "Section Break",
+   "label": "Users"
+  },
+  {
+   "fieldname": "users",
+   "fieldtype": "Table",
+   "label": "Users",
+   "options": "Client Site User",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "activity_section",
+   "fieldtype": "Section Break",
+   "label": "Activity"
+  },
+  {
+   "fieldname": "companies",
+   "fieldtype": "Small Text",
+   "label": "Companies",
+   "read_only": 1
+  },
+  {
+   "fieldname": "users_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Active users",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_activity",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_active",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Last activity",
+   "read_only": 1
+  },
+  {
+   "fieldname": "stats_updated_on",
+   "fieldtype": "Datetime",
+   "label": "Checked on",
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "log_section",
+   "fieldtype": "Section Break",
+   "label": "Creation log"
+  },
+  {
+   "fieldname": "provisioned_on",
+   "fieldtype": "Datetime",
+   "label": "Created on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "provision_log",
+   "fieldtype": "Code",
+   "label": "Log",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-02 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kordalo Control",
+ "name": "Client Site",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "search_fields": "company_name,domain",
+ "show_title_field_in_link": 1,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "company_name",
+ "track_changes": 1
+}

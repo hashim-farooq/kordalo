@@ -36,3 +36,24 @@ restic_run() {
 ping_healthcheck() {
   [ -n "${HEALTHCHECK_URL:-}" ] && curl -fsS -m 10 --retry 3 "${HEALTHCHECK_URL}$1" >/dev/null || true
 }
+
+# The admin panel site (kordalo_control): admin.<base domain of PRIMARY_DOMAIN> unless ADMIN_DOMAIN
+# is set in .env, e.g. app.kordalo.com -> admin.kordalo.com.
+ensure_admin_domain() {
+  if [ -z "${ADMIN_DOMAIN:-}" ]; then set_env ADMIN_DOMAIN "admin.${PRIMARY_DOMAIN#*.}"; fi
+}
+
+# Creates the admin panel site if it does not exist yet. Its Administrator password is ADMIN_PASSWORD.
+create_admin_site() {
+  if list_sites | grep -qx "$ADMIN_DOMAIN"; then return 0; fi
+  echo "==> Creating the admin panel site $ADMIN_DOMAIN"
+  bench new-site "$ADMIN_DOMAIN" \
+    --mariadb-user-host-login-scope='%' \
+    --admin-password "$ADMIN_PASSWORD" \
+    --db-root-username root --db-root-password "$DB_ROOT_PASSWORD" \
+    --install-app kordalo_control
+  bench --site "$ADMIN_DOMAIN" set-config host_name "https://$ADMIN_DOMAIN"
+  bench --site "$ADMIN_DOMAIN" set-config client_base_domain "${PRIMARY_DOMAIN#*.}"
+  bench --site "$ADMIN_DOMAIN" execute kordalo_control.install.complete_admin_setup
+  bench --site "$ADMIN_DOMAIN" enable-scheduler
+}

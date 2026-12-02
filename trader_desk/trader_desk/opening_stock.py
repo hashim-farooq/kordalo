@@ -83,6 +83,14 @@ def import_opening_stock(company: str, content: str, posting_date=None, update_p
 	return post_opening_stock(company, parse(content), posting_date, update_prices)
 
 
+def _has_moved(item_code: str, warehouse: str) -> bool:
+	return bool(
+		frappe.db.exists(
+			"Stock Ledger Entry", {"item_code": item_code, "warehouse": warehouse, "is_cancelled": 0}
+		)
+	)
+
+
 def post_opening_stock(
 	company: str, parsed: list[dict], posting_date=None, update_prices: bool = False
 ) -> dict:
@@ -134,26 +142,32 @@ def post_opening_stock(
 			}
 		)
 
+	# Kordalo refuses "Opening Stock" for an item that already moved in that warehouse; those rows
+	# go in as a normal reconciliation against the same Temporary Opening account.
+	fresh = [row for row in rows if not _has_moved(row["item_code"], row["warehouse"])]
+	moved = [row for row in rows if row not in fresh]
+
 	# Kordalo submits reconciliations of more than 100 rows in the background; batches of
 	# BATCH_SIZE post at once, so the import finishes (or fails) as a whole.
 	names = []
-	for start in range(0, len(rows), BATCH_SIZE):
-		reconciliation = frappe.new_doc("Stock Reconciliation")
-		reconciliation.update(
-			{
-				"company": company,
-				"purpose": "Opening Stock",
-				"posting_date": getdate(posting_date),
-				"posting_time": nowtime(),
-				"set_posting_time": 1,
-				"expense_account": temporary_opening_account(company),
-			}
-		)
-		for row in rows[start : start + BATCH_SIZE]:
-			reconciliation.append("items", row)
-		reconciliation.insert()
-		reconciliation.submit()
-		names.append(reconciliation.name)
+	for purpose, group in (("Opening Stock", fresh), ("Stock Reconciliation", moved)):
+		for start in range(0, len(group), BATCH_SIZE):
+			reconciliation = frappe.new_doc("Stock Reconciliation")
+			reconciliation.update(
+				{
+					"company": company,
+					"purpose": purpose,
+					"posting_date": getdate(posting_date),
+					"posting_time": nowtime(),
+					"set_posting_time": 1,
+					"expense_account": temporary_opening_account(company),
+				}
+			)
+			for row in group[start : start + BATCH_SIZE]:
+				reconciliation.append("items", row)
+			reconciliation.insert()
+			reconciliation.submit()
+			names.append(reconciliation.name)
 
 	if update_prices:
 		for item_code, price in prices.items():

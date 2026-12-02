@@ -116,6 +116,9 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           ssh prod 'mkdir -p ~/kordalo-deploy/scripts'
           scp -q deploy/compose.yaml deploy/Caddyfile deploy/.env.example prod:kordalo-deploy/
@@ -123,7 +126,7 @@ jobs:
           {
             echo "PRIMARY_DOMAIN=$DOMAIN"
             for v in ACME_EMAIL DB_ROOT_PASSWORD ADMIN_PASSWORD RESTIC_PASSWORD RESTIC_REPOSITORY \
-                     AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY HEALTHCHECK_URL; do
+                     AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY HEALTHCHECK_URL ANTHROPIC_API_KEY GROQ_API_KEY OPENROUTER_API_KEY; do
               echo "$v=${!v}"
             done
           } | ssh prod 'umask 077; cat > ~/kordalo-deploy/.env.ci'

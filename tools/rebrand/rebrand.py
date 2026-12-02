@@ -32,6 +32,8 @@ KEEP = {
 	"deploy",
 	"docker",
 	"trader_desk",
+	"kordalo_control",
+	"kordalo_help",
 	"README.md",
 	"NOTICE.md",
 	".dockerignore",

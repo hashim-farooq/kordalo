@@ -21,7 +21,8 @@ bench new-site "$DOMAIN" \
   --admin-password "$PASS" \
   --db-root-username root --db-root-password "$DB_ROOT_PASSWORD" \
   --install-app kordalo \
-  --install-app trader_desk
+  --install-app trader_desk \
+  --install-app kordalo_help
 bench --site "$DOMAIN" set-config host_name "https://$DOMAIN"
 bench --site "$DOMAIN" enable-scheduler
 

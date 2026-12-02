@@ -224,6 +224,29 @@ def _stocked(company: str, supplier: str | None, item: str) -> bool:
 	)
 
 
+def has_opening_balance(company: str, party_type: str, party: str | None) -> bool:
+	"""Whether an opening balance was already posted for this party, so importing again never doubles it."""
+	if not party:
+		return False
+	entry = frappe.qb.DocType("Journal Entry")
+	line = frappe.qb.DocType("Journal Entry Account")
+	return bool(
+		frappe.qb.from_(line)
+		.join(entry)
+		.on(entry.name == line.parent)
+		.select(line.name)
+		.where(
+			(entry.docstatus == 1)
+			& (entry.is_opening == "Yes")
+			& (entry.company == company)
+			& (line.party_type == party_type)
+			& (line.party == party)
+		)
+		.limit(1)
+		.run()
+	)
+
+
 def split_opening_stock(company: str, rows: list[dict]) -> tuple[list, list, list]:
 	ready, missing_cost, already = [], [], []
 	for row in rows:
@@ -251,6 +274,11 @@ def preview(content, company: str | None = None, unit: str | None = None) -> dic
 			[],
 		)
 	)
+	new_balances = [
+		r
+		for r in data["opening_balances"]
+		if not (company and has_opening_balance(company, "Supplier", _existing_supplier(r["party"])))
+	]
 	new_suppliers = [s for s in data["suppliers"] if not _existing_supplier(s)]
 	new_items = [i for i in data["items"] if not _existing_item(i)]
 	weighed = set(data["weighed_items"])
@@ -265,8 +293,9 @@ def preview(content, company: str | None = None, unit: str | None = None) -> dic
 		"opening_stock_value": flt(sum(r["qty"] * r["cost"] for r in ready), 2),
 		"missing_cost": [_label(r) for r in missing_cost],
 		"already_stocked": [_label(r) for r in already],
-		"opening_balances": len(data["opening_balances"]),
-		"opening_balance_total": flt(sum(r["amount"] for r in data["opening_balances"]), 2),
+		"opening_balances": len(new_balances),
+		"opening_balance_total": flt(sum(r["amount"] for r in new_balances), 2),
+		"balances_already_posted": [r["party"] for r in data["opening_balances"] if r not in new_balances],
 		"history_rows": data["history_rows"],
 		"history_from": data["history_from"],
 		"history_to": data["history_to"],
@@ -295,11 +324,15 @@ def import_workbook(
 	if ready:
 		stock = post_opening_stock(company, ready, posting_date, update_prices)
 
-	balances = None
-	if data["opening_balances"]:
-		rows = [
-			{"party": _existing_supplier(r["party"]), "amount": r["amount"]} for r in data["opening_balances"]
-		]
+	balances, balances_already = None, []
+	rows = []
+	for r in data["opening_balances"]:
+		party = _existing_supplier(r["party"])
+		if has_opening_balance(company, "Supplier", party):
+			balances_already.append(r["party"])
+		else:
+			rows.append({"party": party, "amount": r["amount"]})
+	if rows:
 		balances = post_opening_balances(company, "Supplier", rows, posting_date)
 
 	return {
@@ -309,5 +342,6 @@ def import_workbook(
 		"opening_balances": balances,
 		"skipped_missing_cost": [_label(r) for r in missing_cost],
 		"skipped_already_stocked": [_label(r) for r in already],
+		"skipped_balances_already_posted": balances_already,
 		"history_rows_not_imported": data["history_rows"],
 	}

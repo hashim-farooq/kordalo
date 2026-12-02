@@ -44,12 +44,20 @@ services:
         bench set-config -g redis_queue "redis://$$REDIS_QUEUE";
         bench set-config -g redis_socketio "redis://$$REDIS_QUEUE";
         bench set-config -gp socketio_port $$SOCKETIO_PORT;
+        bench set-config -gp workers '{"provision": {"timeout": 3600}}';
+        if [ -n "$$ANTHROPIC_API_KEY" ]; then bench set-config -g anthropic_api_key "$$ANTHROPIC_API_KEY"; fi;
+        if [ -n "$$GROQ_API_KEY" ]; then bench set-config -g groq_api_key "$$GROQ_API_KEY"; fi;
+        if [ -n "$$OPENROUTER_API_KEY" ]; then bench set-config -g openrouter_api_key "$$OPENROUTER_API_KEY"; fi;
     environment:
       DB_HOST: db
       DB_PORT: "3306"
       REDIS_CACHE: redis-cache:6379
       REDIS_QUEUE: redis-queue:6379
       SOCKETIO_PORT: "9000"
+      # Optional keys for the Help assistant (kordalo_help); stored in common_site_config.json.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     volumes:
       - sites:/home/frappe/frappe-bench/sites
 
@@ -72,6 +80,14 @@ services:
     <<: *backend
     command: ["bench", "schedule"]
 
+  # Creates client sites for the admin panel (kordalo_control). The only service that gets the
+  # database root password; it runs nothing but jobs on its own "provision" queue.
+  provisioner:
+    <<: *backend
+    command: ["bench", "worker", "--queue", "provision"]
+    environment:
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+
   frontend:
     <<: *kordalo_image
     command: ["nginx-entrypoint.sh"]
@@ -87,6 +103,10 @@ services:
       UPSTREAM_REAL_IP_RECURSIVE: "off"
       PROXY_READ_TIMEOUT: "120"
       CLIENT_MAX_BODY_SIZE: 50m
+    networks:
+      default:
+        # Lets Caddy reach the admin site directly to ask whether a domain may get a certificate.
+        aliases: ["${ADMIN_DOMAIN:-admin.localhost}"]
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
@@ -103,6 +123,7 @@ services:
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
       SITE_DOMAINS: ${SITE_DOMAINS:?set SITE_DOMAINS in .env}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
