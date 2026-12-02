@@ -28,14 +28,14 @@ ROLE_PRESETS: dict[str, list[str]] = {
 		"Report Manager",
 	],
 	"Trader": ["Accounts User", "Sales User", "Purchase User", "Stock User"],
-	"Cashier": ["Sales User"],
+	"Cashier": ["Sales User", "Accounts User", "Stock User"],
 }
 
 PRESET_HELP = {
 	"Owner": "Everything, including users and settings",
 	"Accountant": "Companies, accounts, buying, selling, stock and reports",
 	"Trader": "Trader Desk: buying, selling, payments, stock",
-	"Cashier": "Point of Sale only",
+	"Cashier": "Point of Sale: open the till, sell, close and count cash",
 }
 
 

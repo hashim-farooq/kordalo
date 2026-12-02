@@ -10,7 +10,7 @@ const PRESETS = {
 	Owner: __("Everything, including users and settings"),
 	Accountant: __("Companies, accounts, buying, selling, stock and reports"),
 	Trader: __("Trader Desk: buying, selling, payments, stock"),
-	Cashier: __("Point of Sale only"),
+	Cashier: __("Point of Sale: open the till, sell, close and count cash"),
 };
 
 function call(frm, method, args, message) {

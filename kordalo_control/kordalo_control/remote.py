@@ -72,6 +72,7 @@ def upsert_user(email: str, full_name: str, preset: str) -> dict:
 	if password := _password():
 		_set_password(email, password)
 	if "Sales User" in roles:
+		allow_sales_users_to_run_the_till()
 		_allow_on_pos_profiles(email)
 	frappe.db.commit()
 	return {"user": email, "roles": sorted(roles)}
@@ -103,6 +104,28 @@ def _set_password(email: str, password: str) -> None:
 	from frappe.utils.password import update_password
 
 	update_password(email, password, logout_all_sessions=True)
+
+
+TILL_DOCTYPES = ("POS Opening Entry", "POS Closing Entry")
+
+
+def allow_sales_users_to_run_the_till() -> None:
+	"""Kordalo only lets Sales Managers open and close the till; cashiers (Sales User) need to too."""
+	from frappe.permissions import add_permission, update_permission_property
+
+	for doctype in TILL_DOCTYPES:
+		perm = frappe.db.get_value(
+			"Custom DocPerm",
+			{"parent": doctype, "role": "Sales User", "permlevel": 0},
+			["create", "submit"],
+			as_dict=True,
+		)
+		if perm and perm.create and perm.submit:
+			continue
+		add_permission(doctype, "Sales User", 0)
+		for right in ("read", "write", "create", "submit"):
+			update_permission_property(doctype, "Sales User", 0, right, 1)
+	frappe.clear_cache()
 
 
 def _allow_on_pos_profiles(email: str) -> None:
@@ -163,6 +186,7 @@ def setup_pos(company: str) -> str | None:
 		}
 	)
 	profile.insert(ignore_permissions=True)
+	allow_sales_users_to_run_the_till()
 	frappe.db.commit()
 	return profile.name
 

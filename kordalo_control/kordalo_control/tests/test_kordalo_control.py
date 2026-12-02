@@ -232,6 +232,15 @@ class TestRemote(IntegrationTestCase):
 			with self.subTest(user=protected), self.assertRaises(frappe.ValidationError):
 				remote.upsert_user(protected, "x", "Owner")
 
+	def test_cashiers_can_run_the_till(self):
+		email = TEST_USERS[0]
+		remote.upsert_user(email, "Kc Cashier", "Cashier")
+		for doctype in remote.TILL_DOCTYPES:
+			for right in ("create", "submit"):
+				with self.subTest(doctype=doctype, right=right):
+					self.assertTrue(frappe.has_permission(doctype, right, user=email))
+		self.assertTrue(frappe.has_permission("Sales Invoice", "create", user=email))
+
 	def test_stats(self):
 		stats = remote.stats()
 		self.assertEqual(set(stats), {"setup_complete", "companies", "users", "last_active"})
