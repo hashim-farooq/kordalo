@@ -56,5 +56,5 @@ Each entry is saved as a submitted **Journal Entry**: the expense (or Owner Draw
 
 1. Click the **Reference** number to open the Journal Entry.
 2. Click **Cancel**. The cancelled entry no longer counts in your accounts or reports.
-3. The row still shows in the Trader Desk table, because Trader Desk keeps its own record of the entry. To remove it, an Accounts Manager opens the **Trader Cash Entry** list (type `Trader Cash Entry List` in the search bar), opens the matching row and deletes it.
+3. The row disappears from the Trader Desk table at the same time.
 4. Add the entry again correctly.

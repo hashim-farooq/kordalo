@@ -29,6 +29,6 @@ If the screen says the opening entry is outdated or was cancelled, close the old
 
 ## Roles needed
 
-To open and close the till, the user needs the **Sales Manager** (or System Manager) role, because only those roles can create POS Opening Entries and POS Closing Entries. To make sales at the till, the user also needs permission to create Sales Invoices (**Accounts User** role). If a cashier gets a "Not permitted" message when opening or selling, ask the owner to check the cashier's roles.
+A cashier needs the **Sales User** role. On sites created with Point of Sale, Sales Users can open and close the till and make its sales invoices; the **Cashier** user preset gives exactly this. Sales Managers, Accounts Users and System Managers can also use the till. If a cashier gets a "Not permitted" message, ask the owner to check the cashier's roles.
 
 The cashier must also be listed in the POS Profile's **Applicable for Users** table.

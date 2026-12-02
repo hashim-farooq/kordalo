@@ -283,3 +283,13 @@ def post_opening_balances(company: str, party_type: str, rows, posting_date=None
 	if total:
 		lines.append({"account": opening, "credit" if total > 0 else "debit": abs(total)})
 	return post_journal(company, posting_date, _("Opening balances"), lines, is_opening=True)
+
+
+TRADER_RECORDS = ("Trader Cash Entry", "Trader Wage Payment", "Trader Salary Advance")
+
+
+def forget_cancelled_journal(doc, method=None) -> None:
+	"""A cancelled Journal Entry takes its Trader Desk expense, wage or advance record with it."""
+	for doctype in TRADER_RECORDS:
+		for name in frappe.get_all(doctype, filters={"journal_entry": doc.name}, pluck="name"):
+			frappe.delete_doc(doctype, name, ignore_permissions=True, force=True)

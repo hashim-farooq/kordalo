@@ -2,7 +2,7 @@
 title: Closing the Till and Counting Cash (POS Closing Entry)
 summary: How to close the till at the end of the shift, count the cash, and understand the difference between expected and counted amounts.
 app: kordalo
-roles_any: [Sales Manager, Accounts User, Accounts Manager]
+roles_any: [Sales User, Sales Manager, Accounts User, Accounts Manager]
 keywords: [close till, closing entry, pos closing, end of day, cash count, galla ginna, cash short, cash excess, kam, zyada, shift end, z report]
 ---
 
@@ -44,4 +44,4 @@ If the closing entry shows **Failure Description** with an error, read the messa
 
 ## Who can close the till
 
-Creating and submitting a POS Closing Entry needs the **Sales Manager** (or System Manager) role. If the cashier cannot close, the owner or manager can open **Selling** → **POS** → **POS Closing Entry**, click **Add POS Closing Entry**, choose the cashier's **POS Opening Entry**, and complete the steps above.
+The cashier who opened the till can close it (Sales User role on sites set up with Point of Sale). If the cashier is not available, the owner or manager can open **Selling** → **POS** → **POS Closing Entry**, click **Add POS Closing Entry**, choose the cashier's **POS Opening Entry**, and complete the steps above.

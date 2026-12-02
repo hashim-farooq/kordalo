@@ -73,8 +73,7 @@ Kordalo creates the **Salary** or **Employee Advances** account if the company d
 ## Correcting a wage payment or advance
 
 1. Click the **Reference** to open the Journal Entry and click **Cancel**. This corrects the accounts.
-2. Trader Desk keeps its own record of each wage payment and advance, and cancelling the Journal Entry does not remove it. Until it is removed, the worker still shows **Paid today**, and a cancelled advance still counts in **Advance outstanding**.
-3. To remove it, an Accounts Manager opens the **Trader Wage Payment** list or the **Trader Salary Advance** list (type the name followed by `List` in the search bar), opens the matching row and deletes it.
-4. Then enter the payment or advance again correctly.
+2. Trader Desk removes its own record of that wage payment or advance at the same moment, so the worker no longer shows **Paid today** and a cancelled advance no longer counts in **Advance outstanding**.
+3. Then enter the payment or advance again correctly.
 
-One Journal Entry can hold the wages of several workers paid together. Cancelling it reverses all of them, so delete each of their wage records and pay them again.
+One Journal Entry can hold the wages of several workers paid together. Cancelling it reverses all of them, so pay each of them again.

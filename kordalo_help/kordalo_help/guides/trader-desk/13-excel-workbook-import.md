@@ -58,11 +58,11 @@ Check new items after the import. If an item got the wrong unit, fix it before y
 - **No cost**: "rows have a quantity but no cost and will be skipped". Fill in **Opening Cost / Unit** in the sheet and import again.
 - **Already stocked**: rows where that supplier and item already have stock in Kordalo. This stops stock being doubled if you import twice.
 
-If an item had stock movements before but its stock is now zero, it is not skipped, and the import stops with a message like "the items already have stock transactions in these warehouses". Nothing is saved. Remove that row from the **Supplier-Item Stock** sheet, import again, and correct that item's stock with a stock count (see *Stock Reconciliation*).
+If an item had stock movements before but its stock is now zero, the row is imported as a normal stock count (purpose **Stock Reconciliation**) instead of Opening Stock.
 
 ## Importing again
 
-You can safely import the same workbook again after fixing it. Existing suppliers and items are not duplicated, and stock rows that already have stock are skipped. **But supplier opening balances are posted again every time**, so they would be doubled. Before importing a second time, either remove the opening balance amounts from the **Supplier Ledger Summary** sheet, or cancel the earlier opening balance Journal Entry first.
+You can safely import the same workbook again after fixing it. Existing suppliers and items are not duplicated, and stock rows that already have stock are skipped. Supplier opening balances are posted only once: a supplier who already has an opening balance is skipped, and the preview lists them under "already have an opening balance". To change a supplier's opening balance, cancel its opening balance Journal Entry and import again.
 
 ## After the import
 

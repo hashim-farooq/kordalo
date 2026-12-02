@@ -37,7 +37,7 @@ Kordalo support uses four presets. You can tick the same roles yourself:
 | **Owner** | Everything, including users and settings | System Manager, Accounts Manager, Accounts User, Sales Manager, Sales User, Purchase Manager, Purchase User, Stock Manager, Stock User, Item Manager, Report Manager |
 | **Accountant** | Companies, accounts, buying, selling, stock and reports | Accounts Manager, Accounts User, Auditor, Sales Manager, Sales User, Purchase Manager, Purchase User, Stock Manager, Stock User, Item Manager, Report Manager |
 | **Trader** | Trader Desk: buying, selling, payments, stock | Accounts User, Sales User, Purchase User, Stock User |
-| **Cashier** | Point of Sale only | Sales User |
+| **Cashier** | Point of Sale: open the till, sell, close and count cash | Sales User, Stock User |
 
 Notes:
 

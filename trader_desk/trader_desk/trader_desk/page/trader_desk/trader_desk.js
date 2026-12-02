@@ -876,6 +876,13 @@ class TraderDesk {
 						])}${list(p.already_stocked)}</li>`
 					);
 				}
+				if ((p.balances_already_posted || []).length) {
+					items.push(
+						`<li>${__("{0} suppliers already have an opening balance and will be skipped", [
+							p.balances_already_posted.length,
+						])}${list(p.balances_already_posted)}</li>`
+					);
+				}
 				items.push(
 					`<li>${__("Supplier opening balances: {0} ({1})", [
 						p.opening_balances,

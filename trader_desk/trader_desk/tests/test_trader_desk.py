@@ -257,6 +257,21 @@ class TestStockProfitReport(TraderDeskTestCase):
 		self.assertEqual(row["closing_value"], 480)
 		self.assertEqual(row["closing_sale_value"], 660)
 
+	def test_opening_stock_for_an_item_that_already_moved(self):
+		self.set_ownership(False)
+		item = make_item("Walnut")
+		content = (
+			"Supplier,Item,Opening Qty,Opening Cost / Unit,Opening Selling Price / Unit\n,{0},{1},40,0\n"
+		)
+		opening_stock.import_opening_stock(COMPANY, content.format(item, 12), today())
+		again = opening_stock.import_opening_stock(COMPANY, content.format(item, 3), today())
+
+		warehouse = ledger.default_warehouse(COMPANY)
+		self.assertEqual(self.bin_qty(item, warehouse), 15)
+		self.assertEqual(
+			frappe.db.get_value("Stock Reconciliation", again["name"], "purpose"), "Stock Reconciliation"
+		)
+
 
 class TestPaymentsAndBalances(TraderDeskTestCase):
 	def test_payment_settles_oldest_bills_first_and_keeps_rest_as_advance(self):
@@ -306,6 +321,10 @@ class TestCashAndWages(TraderDeskTestCase):
 		accounts = frappe.get_all("Journal Entry Account", filters={"parent": drawing}, pluck="account")
 		self.assertIn(ledger.drawings_account(COMPANY), accounts)
 		self.assertEqual(frappe.db.count("Trader Cash Entry", {"journal_entry": ["in", [entry, drawing]]}), 2)
+
+		frappe.get_doc("Journal Entry", entry).cancel()
+		self.assertFalse(frappe.db.exists("Trader Cash Entry", {"journal_entry": entry}))
+		self.assertTrue(frappe.db.exists("Trader Cash Entry", {"journal_entry": drawing}))
 
 	def test_wages_recover_advances_and_cannot_be_paid_twice(self):
 		worker, helper = make_employee("Worker"), make_employee("Helper")
@@ -490,10 +509,20 @@ class TestWorkbookImport(TraderDeskTestCase):
 		self.assertEqual(again["new_items"], [])
 		self.assertEqual(again["opening_stock_rows"], 0)
 		self.assertEqual(again["already_stocked"], [f"{supplier} / {item}"])
+		self.assertEqual(again["balances_already_posted"], [supplier])
+		self.assertEqual(again["opening_balances"], 0)
 
 		repeat = workbook_import.import_workbook(COMPANY, content, today(), unit="Gram")
 		self.assertIsNone(repeat["opening_stock"])
+		self.assertIsNone(repeat["opening_balances"])
+		self.assertEqual(repeat["skipped_balances_already_posted"], [supplier])
 		self.assertEqual(self.bin_qty(item, warehouse), 10)
+		row = next(
+			r
+			for r in reports.partner_balances(COMPANY, today(), today(), "Supplier")
+			if r["party"] == supplier_id
+		)
+		self.assertEqual(row["closing"], 1200)
 
 	def test_rejects_a_file_that_is_not_a_workbook(self):
 		import base64

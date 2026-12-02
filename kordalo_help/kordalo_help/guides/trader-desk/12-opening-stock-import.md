@@ -49,13 +49,8 @@ A green message "Opening stock imported." appears. If some rows were skipped, a 
 - The value is posted against the **Temporary Opening** account.
 - With **Also update item selling prices**, the price is saved in the selling price list (usually **Standard Selling**). Quick Sale then fills it in.
 
-## Only for items with no stock history
+## Items that already have stock history
 
-Opening stock can only be posted for an item in a warehouse that has **no stock movements yet**. If any row's item already has purchases, sales or earlier opening stock in that warehouse, the whole import stops with a message like "Rows ...: the items already have stock transactions in these warehouses, use the purpose Stock Reconciliation instead of Opening Stock". Nothing is saved.
+If an item already has purchases, sales or earlier opening stock in that warehouse, its row is still imported: Kordalo records it as a normal stock count (purpose **Stock Reconciliation**) instead of **Opening Stock**. The quantity in the file is **added** to the stock that is already there, at the cost in the file.
 
-What to do:
-
-1. Remove those items from the CSV file and import the rest.
-2. Correct the stock of the removed items with a normal stock count (see *Stock Reconciliation*).
-
-So do not import the same file twice. If you need to undo an import, cancel its Stock Reconciliation (type `Stock Reconciliation List` in the search bar, open it, click **Cancel**) before any sales of those items.
+Because quantities are added, do not import the same file twice. If you need to undo an import, cancel its Stock Reconciliation (type `Stock Reconciliation List` in the search bar, open it, click **Cancel**) before any sales of those items.

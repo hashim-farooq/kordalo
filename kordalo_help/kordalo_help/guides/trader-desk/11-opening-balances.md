@@ -46,7 +46,7 @@ Kordalo posts one **Journal Entry** with **Entry Type** "Opening Entry". Each pa
 
 Posting again adds new balances on top; it does not replace the old ones. If you made a mistake, open the Journal Entry (from the party's **Ledger** on the Suppliers & Customers tab), **Cancel** it, and post the balances again.
 
-Supplier balances can also come from the Excel workbook import, so do not enter the same suppliers twice.
+Supplier balances can also come from the Excel workbook import. The import skips suppliers that already have an opening balance, but entering them here adds a second one, so do not enter the same suppliers twice.
 
 ## Opening balances by invoice (optional)
 

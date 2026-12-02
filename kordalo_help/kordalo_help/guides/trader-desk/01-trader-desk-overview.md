@@ -16,7 +16,7 @@ Trader Desk is one page for a trader's daily work: buying goods, selling goods, 
 
 ## Who can open Trader Desk
 
-You need one of these roles: **Accounts User**, **Accounts Manager** or **System Manager**. The Owner, Accountant and Trader user presets all include Accounts User. The Cashier preset does not.
+You need one of these roles: **Accounts User**, **Accounts Manager** or **System Manager**. The Owner, Accountant and Trader user presets all include Accounts User. The Cashier preset does not: cashiers use the till (Point of Sale) instead.
 
 The **Today** and **Stock & Profit** tabs also need the **Stock User** role (Accounts Managers do not need it), because they read the stock ledger.
 
