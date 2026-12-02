@@ -1,0 +1,139 @@
+"""Click through every "where to click" path in the Help guides in a real browser.
+
+Logs in to a client site as its owner, then for each "**A** → **B** → **C**" path that starts at an
+icon in the left column it clicks the icon, the sidebar entry and the item, and checks that a real
+screen opened (no "Not Found" / "Not Permitted"). Trader Desk tabs and buttons are checked on the
+Trader Desk page. Run by smoke-test.sh inside the Playwright image on the compose network.
+
+Usage: python walk-guides.py <guides dir>   (env: SITE, SITE_URL, LOGIN_USER, LOGIN_PASSWORD)
+"""
+
+import os
+import re
+import sys
+from pathlib import Path
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
+from playwright.sync_api import sync_playwright
+
+BOLD = re.compile(r"\*\*(.+?)\*\*")
+CHAIN = re.compile(r"\*\*[^*\n]+?\*\*(?:\s*\([^)\n]*\))?(?:\s*→\s*\*\*[^*\n]+?\*\*(?:\s*\([^)\n]*\))?)+")
+TRADER_DESK = re.compile(r"Trader Desk\s*→\s*(.+?)(?:[.;]\s|$)", re.M)
+ERROR_TEXT = ("Page Not Found", "Not Permitted", "Insufficient Permission", "Something went wrong")
+
+
+def guide_paths(root: Path) -> tuple[list[tuple[str, list[str]]], list[tuple[str, list[str]]]]:
+	menu, trader = [], []
+	for file in sorted(root.rglob("*.md")):
+		if file.name in ("FORMAT.md", "README.md"):
+			continue
+		text = file.read_text(encoding="utf-8").split("\n---", 1)[-1]
+		name = str(file.relative_to(root))
+		for match in CHAIN.finditer(text):
+			if re.search(r"Trader Desk\s*→\s*$", text[max(0, match.start() - 20) : match.start()]):
+				continue
+			chain = re.sub(r"(\*\*)\s*\([^)]*\)", r"\1", match.group(0))
+			menu.append((name, [m.group(1).strip() for m in BOLD.finditer(chain)]))
+		for match in TRADER_DESK.finditer(text):
+			labels = []
+			for part in re.split(r"\s*→\s*", match.group(1)):
+				found = BOLD.search(part)
+				if not found:
+					break
+				labels.append(found.group(1).strip())
+			if labels:
+				trader.append((name, labels))
+	return menu, trader
+
+
+def screen_ok(page) -> str | None:
+	body = page.locator("body").inner_text(timeout=10_000)
+	for text in ERROR_TEXT:
+		if text in body:
+			return f'the screen says "{text}"'
+	return None
+
+
+def walk_menu(page, base: str, labels: list[str], docks: set[str]) -> str | None:
+	page.goto(base + "/desk", wait_until="networkidle")
+	icon = page.locator(f'button.dock-item[aria-label="{labels[0]}"]')
+	if not icon.count():
+		return f"no {labels[0]!r} icon in the left column"
+	icon.first.click()
+	page.wait_for_load_state("networkidle")
+	for label in labels[1:3]:
+		item = page.locator(".sidebar-item-label", has_text=re.compile(rf"^\s*{re.escape(label)}\s*$"))
+		if not item.count():
+			return f"no {label!r} in the sidebar after {' → '.join(labels[: labels.index(label)])}"
+		before = page.url
+		item.first.click()
+		page.wait_for_load_state("networkidle")
+		if page.url != before:
+			break  # opened a screen; later steps are buttons on that screen
+	return screen_ok(page)
+
+
+def main() -> int:
+	root = Path(sys.argv[1])
+	base = os.environ["SITE_URL"].rstrip("/")
+	site = os.environ["SITE"]
+	menu, trader = guide_paths(root)
+	failures, checked = [], 0
+	with sync_playwright() as p:
+		browser = p.chromium.launch(args=[f"--host-resolver-rules=MAP {site} frontend"])
+		context = browser.new_context(viewport={"width": 1440, "height": 900})
+		page = context.new_page()
+		login = context.request.post(
+			base + "/api/method/login",
+			data={"usr": os.environ["LOGIN_USER"], "pwd": os.environ["LOGIN_PASSWORD"]},
+		)
+		if not login.ok:
+			print(f"login failed: HTTP {login.status}")
+			return 1
+		page.goto(base + "/desk", wait_until="networkidle")
+		docks = {
+			page.locator("button.dock-item").nth(i).get_attribute("aria-label") or ""
+			for i in range(page.locator("button.dock-item").count())
+		}
+		print(f"left column: {', '.join(sorted(d for d in docks if d))}")
+
+		for name, labels in menu:
+			if labels[0] not in docks:
+				continue  # not a menu path (e.g. a field or button name)
+			checked += 1
+			try:
+				error = walk_menu(page, base, labels, docks)
+			except PlaywrightTimeout:
+				error = "timed out"
+			status = "ok  " if not error else "FAIL"
+			print(f"{status} {name}: {' → '.join(labels)}{'' if not error else '  -- ' + error}")
+			if error:
+				failures.append(name)
+
+		page.goto(base + "/desk/trader-desk", wait_until="networkidle")
+		page.wait_for_timeout(1500)
+		body = page.locator("body").inner_text()
+		for name, labels in trader:
+			checked += 1
+			missing = [label for label in labels if label not in body]
+			# Labels inside dialogs (opened by a button) are only checked when a tab is clicked first.
+			for label in list(missing):
+				tab = page.get_by_text(labels[0], exact=True)
+				if tab.count():
+					tab.first.click()
+					page.wait_for_timeout(800)
+					if label in page.locator("body").inner_text():
+						missing.remove(label)
+			status = "ok  " if not missing else "FAIL"
+			print(
+				f"{status} {name}: Trader Desk → {' → '.join(labels)}{'' if not missing else '  -- not on screen: ' + ', '.join(missing)}"
+			)
+			if missing:
+				failures.append(name)
+		browser.close()
+	print(f"{checked} paths clicked through, {len(failures)} failed")
+	return 1 if failures else 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())
