@@ -3,12 +3,14 @@ title: Trader Desk Setup and Settings
 summary: What each Trader Desk setting does (supplier-wise stock, average cost, walk-in customer, default cash account, default warehouse) and who can change them.
 app: trader_desk
 roles_any: [Accounts Manager]
-keywords: [setup, settings, supplier ownership, supplier wise stock, track stock per supplier, average cost, moving average, walk-in customer, counter customer, default cash, default warehouse, godam]
+keywords: [setup, settings, supplier ownership, supplier wise stock, track stock per supplier, average cost, moving average, fifo, valuation method, lagat, walk-in customer, counter customer, default cash, default warehouse, godam, har supplier ka stock alag, separate stock per supplier]
 ---
 
 # Trader Desk Setup and Settings
 
 **Where:** Trader Desk → **Setup** tab.
+
+**Who can use this:** anyone who can open Trader Desk can view this tab, but only an **Accounts Manager** or **System Manager** (the Owner and Accountant presets) can change the settings.
 
 ## Each company has its own settings
 
@@ -29,13 +31,24 @@ When it is on:
 
 When it is off, all goods go into one default warehouse.
 
-Turn it on **before** you enter opening stock and purchases. Stock already in the default warehouse is not moved to supplier warehouses when you switch it on.
+Turn it on **before** you enter opening stock and purchases. Stock already in the default warehouse is not moved to supplier warehouses when you switch it on. If you turn it off later, Quick Sale only sells from the default warehouse, so stock left in supplier warehouses can no longer be sold from Trader Desk.
 
 ## Calculate average cost automatically
 
-When ticked, every purchase updates the item's weighted-average cost, and every sale and loss is valued at that average. This is usually what traders expect.
+Moving Average means every purchase updates the item's weighted-average cost, and every sale and loss is valued at that average. When ticked, Trader Desk sets this company's **Default Stock Valuation Method** (and the **Default Valuation Method** in Stock Settings) to **Moving Average**. Saving it needs the **Stock Manager** role. If stock transactions already exist, Kordalo refuses with "Can't change the valuation method, as there are transactions against some items which do not have its own valuation method", so set it before you start.
 
-This setting changes the **Default Valuation Method** in Stock Settings to **Moving Average** for the whole site, not just this company. Kordalo may refuse the change if stock transactions already exist, so set it before you start. Unticking it later does not switch the method back.
+The tick shows whether this company already uses Moving Average. Unticking it does not switch the method back, so after saving the box is ticked again.
+
+## How stock cost is worked out
+
+Kordalo values stock with **FIFO** (first in, first out) by default: setup sets every company's **Default Stock Valuation Method** to FIFO, and each sale is costed at the price of the oldest stock in hand. With **Moving Average**, each sale is costed at the current average cost instead.
+
+For each item Kordalo uses, in this order:
+
+1. The item's own **Valuation Method** (item → **Inventory** tab). Items created by **Import Excel Workbook** are set to **Moving Average**.
+2. Otherwise the company's **Default Stock Valuation Method** (Company record → **Stock and Manufacturing** tab).
+
+Ticking **Calculate average cost automatically** in Trader Desk changes the company's **Default Stock Valuation Method** for you. Do it before the first purchase: once stock has moved, Kordalo refuses the change.
 
 ## Walk-in customer
 
@@ -43,7 +56,9 @@ Choose the customer used for counter sales (for example a customer named "Walk-i
 
 ## Default cash / bank
 
-The cash or bank account filled in for you in **Paid from**, **Received into**, **Paid now from** and **Received now into** boxes. You can still pick another account each time.
+The cash or bank account filled in for you in the **Paid from** and **Received into** boxes (payments, expenses, wages, advances) and in Quick Sale's **Received now into**. Quick Purchase's **Paid now from** always starts empty. You can still pick another account each time.
+
+Only the company's cash and bank accounts are listed. If your bank account is missing, ask your accountant to set its **Account Type** to **Bank** (see *Chart of Accounts*).
 
 ## Default warehouse
 

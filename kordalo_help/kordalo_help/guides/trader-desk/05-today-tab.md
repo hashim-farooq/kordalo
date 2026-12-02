@@ -10,13 +10,15 @@ keywords: [today, aaj, daily summary, sales today, profit today, munafa, cash in
 
 **Where:** Trader Desk → **Today** tab.
 
+**Who can use this:** users with **Accounts User** and **Stock User**, or **Accounts Manager** (the Owner, Accountant and Trader presets). Cashiers use the Point of Sale instead.
+
 ## Seeing a different day
 
 The Today tab shows the day in the **To** box at the top of Trader Desk. To see yesterday or any other day, change **To**. The line under the tabs says which day you are looking at: "Figures for ... Balances are as at that day."
 
 ## What the figures mean
 
-- **Sales**: value of goods sold that day on submitted Sales Invoices (after discounts, before tax).
+- **Sales**: value of goods sold that day on submitted Sales Invoices (after discounts, before tax). This counts every Sales Invoice of the company, not only Quick Sales, and returns (credit notes) reduce it.
 - **Cost of Goods Sold**: what the goods that left your stock that day cost you, at their stock cost. This includes goods sent out on a Delivery Note without an invoice.
 - **Gross Profit**: Sales minus Cost of Goods Sold.
 - **Margin**: Gross Profit as a percentage of Sales.
@@ -39,8 +41,8 @@ Below the figures is the **Trade register**: up to 50 of the day's purchases and
 - **Purchase**: a Purchase Invoice.
 - **Purchase (no bill)**: a Purchase Receipt (Quick Purchase saved without the vendor bill).
 
-Click the number in **Reference** to open the document. Payments, expenses and wages are not listed here; see the other tabs.
+A return (credit note or debit note) shows with a minus amount. Click the number in **Reference** to open the document. Payments, expenses, wages and opening stock are not listed here; see the other tabs.
 
 ## If you see an error instead of figures
 
-The Today tab needs permission to read both the accounts and the stock ledger. If you get a "not permitted" message, ask your owner to give you the **Accounts User** and **Stock User** roles.
+The Today tab needs permission to read both the accounts and the stock ledger. If you get a "not permitted" message, ask your owner to give you the **Accounts User** and **Stock User** roles (an Accounts Manager does not need Stock User).

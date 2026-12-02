@@ -19,7 +19,7 @@ When Kordalo support creates your site, the setup is completed for you. You do n
 - **Warehouses**: a group called **All Warehouses** with **Stores**, **Work In Progress**, **Finished Goods** and **Goods In Transit** inside it. Most traders only use **Stores**.
 - **Price lists**: **Standard Selling** and **Standard Buying**.
 - **A Cash mode of payment**, used on payments and at the till.
-- **The owner's login**, with full rights (System Manager and all main roles).
+- **The owner's login**, with System Manager and the main roles. A few jobs need extra roles that are not ticked by default (for example **Purchase Master Manager** to add suppliers); see *Adding Users and Roles*.
 
 If you asked for Point of Sale, there is also a **POS Profile** named `<your company> POS`. It takes cash payments (into the company's cash account) and takes stock from **Stores**. Users that Kordalo support creates with the Sales User role (for example the Cashier preset) are added to it automatically.
 

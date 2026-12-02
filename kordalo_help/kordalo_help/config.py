@@ -23,6 +23,8 @@ MAX_TOKENS = 800
 ANTHROPIC_MAX_TOKENS = 4000
 ANTHROPIC_TIMEOUT = 60
 ANTHROPIC_EFFORT = "low"
+# The guide library is cached for an hour, so repeat questions read it at a tenth of the price.
+ANTHROPIC_CACHE_TTL = "1h"
 
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
 	"anthropic": {

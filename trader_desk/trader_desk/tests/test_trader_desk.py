@@ -531,3 +531,12 @@ class TestWorkbookImport(TraderDeskTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			workbook_import.preview(base64.b64encode(b"not a workbook").decode())
+
+
+class TestSettingsApi(TraderDeskTestCase):
+	def test_context_offers_stock_imports_to_stock_managers(self):
+		from trader_desk import api
+
+		context = api.get_context(COMPANY)
+		self.assertEqual(context["settings"]["can_post_stock"], 1)
+		self.assertIn("average_costing", context["settings"])

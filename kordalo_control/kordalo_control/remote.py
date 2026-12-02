@@ -116,17 +116,19 @@ def allow_sales_users_to_run_the_till() -> None:
 	"""
 	from frappe.permissions import add_permission, update_permission_property
 
-	for doctype in TILL_DOCTYPES:
+	rights = {doctype: ("read", "write", "create", "submit") for doctype in TILL_DOCTYPES}
+	rights["POS Profile"] = ("read",)
+	for doctype, wanted in rights.items():
 		perm = frappe.db.get_value(
 			"Custom DocPerm",
 			{"parent": doctype, "role": "Sales User", "permlevel": 0},
-			["create", "submit"],
+			list(wanted),
 			as_dict=True,
 		)
-		if perm and perm.create and perm.submit:
+		if perm and all(perm.get(right) for right in wanted):
 			continue
 		add_permission(doctype, "Sales User", 0)
-		for right in ("read", "write", "create", "submit"):
+		for right in wanted:
 			update_permission_property(doctype, "Sales User", 0, right, 1)
 	frappe.clear_cache()
 

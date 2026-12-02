@@ -13,6 +13,9 @@ ROLE_PRESETS: dict[str, list[str]] = {
 		"Stock User",
 		"Item Manager",
 		"Report Manager",
+		"Sales Master Manager",
+		"Purchase Master Manager",
+		"HR User",
 	],
 	"Accountant": [
 		"Accounts Manager",
@@ -26,8 +29,11 @@ ROLE_PRESETS: dict[str, list[str]] = {
 		"Stock User",
 		"Item Manager",
 		"Report Manager",
+		"Sales Master Manager",
+		"Purchase Master Manager",
+		"HR User",
 	],
-	"Trader": ["Accounts User", "Sales User", "Purchase User", "Stock User"],
+	"Trader": ["Accounts User", "Sales User", "Purchase User", "Stock User", "HR User"],
 	"Cashier": ["Sales User", "Stock User"],
 }
 

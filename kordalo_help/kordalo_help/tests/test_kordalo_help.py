@@ -417,9 +417,52 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertEqual(request["fallbacks"], "default")
 		self.assertEqual(request["betas"], ["server-side-fallback-2026-07-01"])
 		self.assertNotIn("temperature", request)
-		self.assertIn("Kordalo", request["system"])
+		rules, library = request["system"]
+		self.assertIn("Kordalo", rules["text"])
+		self.assertIn('<guide title="Make a Quotation"', library["text"])
+		self.assertEqual(library["cache_control"], {"type": "ephemeral", "ttl": "1h"})
 		self.assertEqual(request["messages"][0]["role"], "user")
+		last = request["messages"][-1]
+		self.assertEqual(last["role"], "user")
+		self.assertTrue(last["content"].endswith("create a quotation"))
+		self.assertIn("[Roles of the person asking: ", last["content"])
+		self.assertIn("System Manager", last["content"])
+		self.assertNotIn("Administrator", last["content"])
 		self.assertNotIn("system", {m["role"] for m in request["messages"]})
+		self.assertEqual([s["title"] for s in result["sources"]], ["Make a Quotation"])
+
+	def test_claude_sees_other_roles_guides_labelled_so_it_can_say_who_can(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		factory, client = claude_client(
+			lambda **kwargs: claude_response("You need the Sales User role.\n\nSource: Make a Quotation")
+		)
+		with (
+			patch.object(guides, "user_roles", return_value={"Accounts User", "Desk User"}),
+			patch("anthropic.Anthropic", factory),
+		):
+			result = api.ask("how do I make a quotation")
+		library = client.beta.messages.create.call_args.kwargs["system"][1]["text"]
+		self.assertIn('<guide title="Make a Quotation" where=', library)
+		self.assertIn('roles="Sales User, Sales Manager"', library)
+		self.assertNotIn("Hidden App", library)
+		# The Help page still doesn't link this user to a guide they can't open.
+		self.assertEqual(result["sources"], [])
+
+	def test_claude_reads_the_whole_library_even_when_search_finds_nothing(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		question = "yeh wala kaam kaise hota hai"
+		self.assertEqual(assistant.select_sections(guides.get_index(), guides.visible_guides(), question), [])
+		factory, client = claude_client(
+			lambda **kwargs: claude_response("Steps…\n\nSource: Make a Quotation")
+		)
+		with patch("anthropic.Anthropic", factory):
+			result = api.ask(question)
+		self.assertTrue(result["covered"])
+		self.assertEqual(result["provider"], "anthropic")
+		library = client.beta.messages.create.call_args.kwargs["system"][1]["text"]
+		for guide in guides.visible_guides():
+			self.assertIn(f'title="{guide.title}"', library)
+		self.assertEqual(result["sources"][0]["path"], "selling/quotation")
 
 	def test_claude_refusal_or_error_falls_back_without_leaking_the_key(self):
 		import anthropic
@@ -546,3 +589,13 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertEqual(assistant.normalize_history("not json"), [])
 		long = assistant.normalize_history([{"role": "assistant", "content": "x" * 5000}])
 		self.assertLessEqual(len(long[0]["content"]), config.MAX_HISTORY_MESSAGE_CHARS + 1)
+
+
+class TestRomanUrdu(IntegrationTestCase):
+	def test_roman_urdu_words_search_like_the_guides(self):
+		self.assertEqual(
+			search.tokenize("udhaar ka khata kahan hai"),
+			search.tokenize("credit outstanding unpaid ledger balance"),
+		)
+		self.assertIn("profit", search.tokenize("nafa nuqsan"))
+		self.assertEqual(search.tokenize("kaise karun"), [])

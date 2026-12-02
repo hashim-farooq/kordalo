@@ -8,7 +8,7 @@ keywords: [return, sales return, credit note, maal wapsi, wapas, refund, custome
 
 # Returns and Credit Notes (Sales)
 
-**Where:** Open the submitted **Sales Invoice** → **Create** → **Return / Credit Note**. Credit notes are listed under **Accounting** → **Invoicing** → **Receivables** → **Credit Note**.
+**Where:** Open the submitted **Sales Invoice** → **Create** → **Return / Credit Note**. Credit notes are listed in the **Sales Invoice** list with the status **Return**.
 
 ## When to use a return
 
@@ -22,9 +22,19 @@ Do not cancel the original invoice for a return. Cancel only when the invoice it
 2. Click **Create** → **Return / Credit Note**. A new invoice opens with **Is Return (Credit Note)** ticked and **Return Against** set to the original invoice. The quantities are shown as negative numbers.
 3. Remove the item rows that were not returned, and change quantities to what came back (keep them negative, for example −2).
 4. Make sure **Update Stock** is ticked if the goods came back into your warehouse.
-5. Save, then **Submit**.
+5. Decide **Update Outstanding for Self** (see below).
+6. Save, then **Submit**.
 
-The original invoice now shows **Return** or **Credit Note Issued**, and the customer's balance goes down by the return amount.
+The return itself shows the status **Return**. The customer's balance goes down by the return amount.
+
+## Update Outstanding for Self (unpaid invoices)
+
+A new return has **Update Outstanding for Self** ticked. That means the credit stays on the return as a separate credit, and the original invoice still shows its full unpaid amount.
+
+- **Original invoice not yet paid:** untick **Update Outstanding for Self** before saving. The return then reduces what is due on the original invoice, and if the whole invoice is returned it shows **Credit Note Issued**.
+- **Original invoice already paid:** keep it ticked, then refund the customer (below) or let the credit be used on a later invoice.
+
+If you left it ticked by mistake, you can match the credit against the invoice later with **Payment Reconciliation** (type `Payment Reconciliation` in the search bar).
 
 ## Refunding cash to the customer
 
@@ -34,7 +44,7 @@ If the customer had already paid and you give money back:
 2. Click **Create** → **Payment**. A Payment Entry opens to pay the customer.
 3. Choose the cash or bank account, save and **Submit**.
 
-If you do not refund cash, the credit stays on the customer's account and is used against their next invoice.
+If you do not refund cash, the credit stays on the customer's account. To use it against another unpaid invoice, match them with **Payment Reconciliation** (type `Payment Reconciliation` in the search bar).
 
 ## Returns in Trader Desk
 

@@ -26,12 +26,16 @@ The page reloads. New Sales Invoices, Purchase Invoices, Payment Entries and rep
 
 This only changes the default. On any form you can still change the **Company** field by hand before saving.
 
+The session default lasts until you log out. After you log in again, set it again if you need a company other than your usual one. If you are always limited to one company, ask your owner to set that up instead (see *Adding Users and Roles*, "Limiting a user to one company").
+
 ## Choosing the company in Trader Desk
 
 Trader Desk has its own **Company** box at the top of the page, next to **From** and **To**.
 
 1. Open **Trader Desk**.
 2. Click the **Company** box and choose the company.
+
+The box does not follow your Session Defaults: when you open or reload Trader Desk, it starts on Trader Desk's main company again. Check it each time you open the page.
 
 All tabs (Today, Suppliers & Customers, Stock & Profit, Expenses & Drawings, Staff, Setup) and the **Quick Sale**, **Quick Purchase**, **Pay Supplier** and **Receive from Customer** buttons now work for that company. Each company has its own Trader Desk settings (see *Trader Desk Setup and Settings*).
 

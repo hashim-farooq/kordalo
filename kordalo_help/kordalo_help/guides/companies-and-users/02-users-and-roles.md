@@ -8,7 +8,7 @@ keywords: [user, new user, add user, staff login, roles, permissions, cashier, a
 
 # Adding Users and Roles
 
-**Where:** Type `User List` in the search bar → **Add User**. Only a **System Manager** (for example the owner) can add users.
+**Where:** Kordalo → **Setup** → **Users** → **Add User**, or type `User List` in the search bar. Only a **System Manager** (for example the owner) can add users.
 
 ## Each person gets their own login
 
@@ -17,14 +17,13 @@ Give every person who uses Kordalo their own user. Do not share logins: Kordalo 
 ## Adding a user
 
 1. Type `User List` in the search bar and open it.
-2. Click **Add User**.
-3. Fill **Email** and **First Name** (and **Last Name** if you like). Then click **Edit Full Form** if the quick window opens.
-4. Save.
-5. Open the **Roles & Permissions** tab and tick the roles for this person (see below).
-6. Save again.
-7. Set a password: click **Password** → **Change Password**, type it in **Set New Password**, and click **Change Password**. Give the password to the person privately.
-
-If **Send Welcome Email** was ticked and your site can send email, the person also gets an email with a link to set their own password.
+2. Click **Add User**. A small window opens. Click **Edit Full Form** in it to see all the fields.
+3. Fill **Email** and **First Name** (both mandatory), and **Last Name** if you like.
+4. If you will give the person a password yourself, untick **Send Welcome Email**. If you leave it ticked, the person gets an email with a link to set their own password (only if your site can send email).
+5. Click **Save**.
+6. Open the **Roles & Permissions** tab and tick the roles for this person (see below). Without roles the person can log in but sees almost nothing.
+7. Click **Save** again.
+8. Set a password: click **Password** (top right) → **Change Password**, type it in **Set New Password**, and click **Change Password**. Give the password to the person privately. A weak password is refused with "Password requirements not met"; use at least 8 characters with a number or special character.
 
 Kordalo support can also create users for you from the Kordalo admin panel, using the presets below.
 
@@ -43,20 +42,26 @@ Notes:
 
 - **Trader Desk** needs **Accounts User** (or Accounts Manager). Changing Trader Desk settings and importing the Excel workbook needs **Accounts Manager**.
 - Only **System Manager** can add users and change roles. Give it only to the owner.
-- Opening and closing the till (POS Opening and Closing Entries) needs **Sales Manager**, and making the sale itself needs permission to create Sales Invoices (**Accounts User**). The Cashier preset has only Sales User; if a cashier sees "Not permitted" at the till, add the missing role or let a manager open and close the till.
+- **Cashiers:** on sites created with Point of Sale, the **Sales User** role can open and close the till and make its sales. Users Kordalo support creates with the Cashier preset are also added to the POS Profile; a cashier you add yourself must be added to the POS Profile's **Applicable for Users** table by hand (see *POS Profile*). If a cashier sees "Insufficient Permission for POS Profile", see *Opening the Till*.
+- **Roles none of the presets include.** Add them by hand when needed:
+  - **Purchase Master Manager**: needed to add new suppliers (and supplier prices).
+  - **Sales Master Manager**: needed to add or change selling prices (Item Price).
+  - **HR User**: needed to add employees and save daily wages in Trader Desk.
+- **Stock Manager** is needed for Stock Reconciliation (stock counts and opening stock). The Trader and Cashier presets do not have it.
+- **Item Manager** is needed to add items, warehouses and units. The Trader and Cashier presets do not have it.
 
 ## Limiting a user to one company
 
 If you have more than one company and a user should only see one:
 
 1. Open the user.
-2. Click **Permissions** → **Set User Permissions**.
+2. Click **Permissions** (top right) → **Set User Permissions**. This opens the list of that user's permissions.
 3. Click **Add User Permission**.
-4. **User**: the user. **Allow**: `Company`. **For Value**: the company they may use.
+4. **User**: the user. **Allow**: `Company`. **For Value**: the company they may use. Leave **Apply To All Document Types** ticked.
 5. Save.
 
-The user now only sees records of that company.
+The user now only sees records of that company. Only a System Manager can do this. The user may need to log out and in again to see the change.
 
 ## Switching off a user
 
-When someone leaves, open their user and untick **Enabled**, then save. They can no longer log in, but their past entries stay. Do not delete users who have made entries.
+When someone leaves, open their user and untick **Enabled**, then save. They can no longer log in (they see "User disabled or missing"), but their past entries stay. Do not delete users who have made entries. To let them back in, tick **Enabled** again and save.

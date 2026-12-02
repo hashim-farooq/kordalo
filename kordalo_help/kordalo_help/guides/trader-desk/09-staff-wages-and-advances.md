@@ -10,6 +10,8 @@ keywords: [wages, daily wage, mazdoori, dihari, tankhwah, salary, staff, worker,
 
 **Where:** Trader Desk → **Staff** tab.
 
+**Who can use this:** users with the **Accounts User** or **Accounts Manager** role; adding employees and saving daily wages also need **HR User** (the Owner, Accountant and Trader presets have all of these). Cashiers cannot.
+
 ## Who appears on the Staff tab
 
 The Staff tab lists every **Employee** of the selected company whose **Status** is **Active**. If it says "No active employees.", add your workers as Employees first (see below).
@@ -18,10 +20,12 @@ The day used is the **To** date at the top of Trader Desk. The tab says "Wages f
 
 ## Adding a worker as an Employee
 
+You need the **HR User** role to add employees. If you see "Not permitted", a user with the System Manager role can add **HR User** to your User record.
+
 1. In the search bar, type `New Employee` and press Enter.
 2. Fill in the required fields: **First Name**, **Gender**, **Date of Birth**, **Date of Joining** and **Company**. Leave **Status** as **Active**.
 3. Optionally fill **Daily Wage** (it is just below **Date of Joining**). Trader Desk uses it to pre-fill the wage.
-4. Save.
+4. Press **Ctrl+S** or click **Save**.
 
 When a worker leaves, set their **Status** to **Left** so they no longer appear.
 
@@ -32,6 +36,8 @@ When a worker leaves, set their **Status** to **Left** so they no longer appear.
 3. Click **Save Daily Wages**.
 
 This only saves the rate on each Employee record. It does not pay anyone.
+
+Saving daily wages also needs the **HR User** role. Without it you see "You need the 'write' permission on Employee ..."; you can still pay wages by typing them in **Wage today** each day.
 
 ## Paying the day's wages
 
@@ -54,10 +60,10 @@ Rules:
 ## Giving a salary advance (peshgi)
 
 1. On the worker's row, click **Give Advance**.
-2. Check the **Date**, type the **Amount**, choose **Paid from**, and add a **Note** if you like.
+2. Check the **Date** (it starts as the **To** date at the top), type the **Amount**, choose **Paid from**, and add a **Note** if you like.
 3. Click **Save**.
 
-The worker's **Advance outstanding** goes up. Deduct it later from wages with **Deduct from advance**.
+A green message "Advance recorded." appears. The worker's **Advance outstanding** goes up. Deduct it later from wages with **Deduct from advance**.
 
 ## Recent wage payments
 

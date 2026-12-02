@@ -8,17 +8,17 @@ keywords: [profit and loss, p&l, income statement, munafa, nuqsan, net profit, b
 
 # Profit and Loss and Balance Sheet
 
-**Where:** Kordalo → **Accounting** → **Financial Reports** → **Profit and Loss** or **Balance Sheet**.
+**Where:** Kordalo → **Accounts** (in the column of icons on the left) → **Reports** → **Profit and Loss** or **Balance Sheet**. Or type `Profit and Loss Statement` or `Balance Sheet` in the search bar.
 
 ## Profit and Loss
 
 The Profit and Loss report shows **Income** (sales and other income) minus **Expenses** (cost of goods sold, salary, rent, utilities and all other expenses) for a period. The result is your net profit or loss.
 
-1. Open **Accounting** → **Financial Reports** → **Profit and Loss**.
+1. Open **Accounts** → **Reports** → **Profit and Loss**.
 2. Check the **Company**.
 3. Choose the period with **Filter Based On**:
-   - **Fiscal Year**: pick **Start Year** and **End Year**.
-   - **Date Range**: pick **Start Date** and **End Date**.
+   - **Fiscal Year** (the default): pick **Start Year** and **End Year**.
+   - **Date Range**: pick **Start Date** and **End Date**, for example one month.
 4. Choose **Periodicity**: **Monthly**, **Quarterly**, **Half-Yearly** or **Yearly**. Monthly shows one column per month.
 
 Trader Desk's **Gross Profit** (on the Today and Stock & Profit tabs) is only sales minus cost of goods sold. The Profit and Loss report also takes off expenses, wages and other costs, so its net profit is lower.
@@ -37,9 +37,11 @@ Run it the same way as Profit and Loss (**Company**, **Filter Based On**, **Peri
 
 If the Balance Sheet shows a balance in **Temporary Opening**, opening balances or opening stock have not been fully moved to capital yet. Ask your accountant.
 
+If a report says a date is not in any fiscal year, or shows nothing, check the fiscal years exist for the period (see *Fiscal Year*).
+
 ## Trial Balance
 
-**Accounting** → **Financial Reports** → **Trial Balance** lists every account with its opening, debit, credit and closing for the period. Accountants use it to check the books before preparing final accounts.
+**Accounts** → **Reports** → **Trial Balance** lists every account with its opening, debit, credit and closing for the period. Accountants use it to check the books before preparing final accounts.
 
 ## Showing more detail
 
@@ -47,4 +49,4 @@ Click the arrow next to a group (for example **Indirect Expenses**) to open the 
 
 ## Exporting
 
-Use the menu at the top right to **Export** to Excel or **Print** / save as PDF.
+Use the **⋯** menu at the top right: **Export** (Excel or CSV), **Print** or **PDF**.

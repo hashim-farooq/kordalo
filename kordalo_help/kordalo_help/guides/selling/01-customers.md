@@ -8,7 +8,7 @@ keywords: [customer, gahak, khareedar, party, new customer, add customer, walk-i
 
 # Customers
 
-**Where:** Kordalo → **Selling** → **Setup** → **Customer**. Also **Accounting** → **Invoicing** → **Receivables** → **Customer**, or type `Customer List` in the search bar.
+**Where:** Kordalo → **Selling** (in the column of icons on the left) → **Customer**, or type `Customer List` in the search bar.
 
 ## Adding a customer
 
@@ -16,8 +16,12 @@ keywords: [customer, gahak, khareedar, party, new customer, add customer, walk-i
 2. Click **Add Customer**. A small quick-entry window opens.
 3. Type the **Customer Name** (the shop or person's name).
 4. Set **Customer Type**: **Company** (a business), **Individual** (a person) or **Partnership**.
-5. Optionally fill **Primary Contact Details** (**Email Id**, **Mobile Number**) and **Primary Address Details** (**Address Line 1**, **City**, **Country**).
+5. Optionally fill **Primary Contact Details** (**First Name**, **Email Id**, **Mobile Number**) and **Primary Address Details** (**Address Line 1**, **City**, **Country**). If you type an address or city, **Country** becomes required.
 6. Click **Save**. To fill in more details (tax number, credit limit), click **Edit Full Form** instead.
+
+**Customer Name** and **Customer Type** are the only required fields.
+
+To add customers you need the **Sales User** role. If you do not see **Add Customer**, ask the owner to check your roles.
 
 Tip: if two customers have the same name, add the area or city to tell them apart, for example "Ali Traders (Jodia Bazar)".
 
@@ -48,4 +52,6 @@ In Trader Desk, the **Suppliers & Customers** tab → **Customers (Debtors)** sh
 
 ## Creating documents from the customer
 
-On a saved customer, the **Create** menu at the top lets you start a new document (such as a Sales Invoice or Quotation) with this customer already filled in.
+On a saved customer, the **Create** menu at the top has **Quotation**, **Sales Order** and **Payment Entry** (and a few others), with this customer already filled in.
+
+To start a Sales Invoice for the customer, open the **Connections** tab on the customer and click **+** next to **Sales Invoice**. The **Connections** tab also lists all the customer's invoices and payments.

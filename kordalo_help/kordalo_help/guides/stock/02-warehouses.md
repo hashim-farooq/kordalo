@@ -8,7 +8,7 @@ keywords: [warehouse, godam, store, stores, location, shop, dukaan, supplier sto
 
 # Warehouses
 
-**Where:** Kordalo → **Stock** → **Setup** → **Warehouse**, or type `Warehouse List` in the search bar.
+**Where:** Kordalo → **Stock** (in the column of icons on the left) → **Warehouse**, or type `Warehouse List` in the search bar.
 
 ## What a warehouse is
 
@@ -35,13 +35,16 @@ If **Track stock separately for each supplier** is on in Trader Desk, Kordalo cr
 3. Check the **Company**.
 4. Set **Parent Warehouse** to **All Warehouses** (or another group).
 5. Leave **Is Group Warehouse** unticked (only groups can contain other warehouses; stock is kept in non-group warehouses).
-6. Save.
+6. Click **Save**. Kordalo adds the company's short code to the name, for example `Godown Jodia Bazar - AB`.
+
+Adding warehouses needs the **Item Manager** role (the Owner and Accountant logins have it).
 
 ## Choosing the warehouse on documents
 
 - **Sales Invoice**: tick **Update Stock**, then choose **Source Warehouse**.
 - **Purchase Invoice**: tick **Update Stock**, then choose **Set Accepted Warehouse**.
 - **Point of Sale**: the **Warehouse** on the POS Profile.
+- **Stock Reconciliation**: the **Warehouse** on each row (or **Default Warehouse** at the top).
 - **Trader Desk**: the **Default warehouse** on the Setup tab (or supplier warehouses when supplier tracking is on).
 
 ## Seeing stock in each warehouse

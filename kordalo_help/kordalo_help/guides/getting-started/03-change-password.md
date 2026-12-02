@@ -20,22 +20,25 @@ keywords: [change password, new password, password badalna, profile, my settings
 
 A green message "Password changed" appears. Use the new password next time you log in.
 
+If you see **"Password requirements not met"**, the password is too weak. Make it longer (at least 8 characters, with a number or special character) and avoid your own name.
+
 Tip: use a long password that is easy for you to remember but hard to guess, for example three words and a number. Do not share it with staff; give each person their own login instead.
 
 ## Changing your name or photo
 
 1. Open the user menu → **Settings** → **Profile**.
-2. Change **First Name**, **Middle Name** or **Last Name**.
-3. To change your photo, click the photo circle (**Upload Photo**) and choose a picture.
-4. Click **Save**.
+2. Change **First Name** (required), **Middle Name** or **Last Name**.
+3. Click **Save**.
+
+To change your photo, click the photo circle on the **Profile** page (**Upload Photo**) and choose a picture. It is saved as soon as it uploads.
 
 ## Other personal settings
 
 The same **Settings** window has more pages:
 
-- **Appearance**: **Theme** (light, dark or system) and layout.
-- **Preferences**: **Language**, **Time Zone**, and **Show search bar**.
-- **Session Defaults**: the default company for your forms and reports. See *Switching Company*.
+- **Appearance**: **Theme** (light, dark or system), **Layout** and how the column of icons (**Dock**) shows.
+- **Preferences**: **Language** and **Time Zone** (each has its own **Change** button), **Show search bar**, and sound and notification switches.
+- **Session Defaults**: the default company for your forms and reports until you log out. See *Switching Company*.
 - **Keyboard Shortcuts**: a list of shortcuts, such as **Ctrl + K** to open the search bar.
 
-These settings only change things for you, not for other users.
+These settings only change things for you, not for other users. Some changes show a **Saved** message with a **Refresh** button; click it to see the change.
