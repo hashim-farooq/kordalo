@@ -8,26 +8,15 @@
  "engine": "InnoDB",
  "field_order": [
   "company",
-  "supplier_ownership",
-  "average_costing",
-  "column_break_1",
-  "walk_in_customer",
-  "default_cash_account",
-  "default_warehouse",
-  "supplier_stock_parent"
+  "average_costing"
  ],
  "fields": [
   {
+   "description": "The company Trader Desk opens with. Each company has its own Trader Desk Company Settings.",
    "fieldname": "company",
    "fieldtype": "Link",
-   "label": "Company",
+   "label": "Default company",
    "options": "Company"
-  },
-  {
-   "description": "Goods received are kept in a warehouse of the supplier they came from, and each sale picks which supplier's stock to sell.",
-   "fieldname": "supplier_ownership",
-   "fieldtype": "Check",
-   "label": "Track stock separately for each supplier"
   },
   {
    "default": "1",
@@ -35,41 +24,11 @@
    "fieldname": "average_costing",
    "fieldtype": "Check",
    "label": "Calculate average cost automatically"
-  },
-  {
-   "fieldname": "column_break_1",
-   "fieldtype": "Column Break",
-   "label": "Column Break 1"
-  },
-  {
-   "fieldname": "walk_in_customer",
-   "fieldtype": "Link",
-   "label": "Walk-in customer",
-   "options": "Customer"
-  },
-  {
-   "fieldname": "default_cash_account",
-   "fieldtype": "Link",
-   "label": "Default cash / bank",
-   "options": "Account"
-  },
-  {
-   "fieldname": "default_warehouse",
-   "fieldtype": "Link",
-   "label": "Default warehouse",
-   "options": "Warehouse"
-  },
-  {
-   "fieldname": "supplier_stock_parent",
-   "fieldtype": "Link",
-   "label": "Supplier stock group",
-   "options": "Warehouse",
-   "read_only": 1
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 12:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Trader Desk",
  "name": "Trader Desk Settings",

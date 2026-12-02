@@ -78,7 +78,7 @@ tag ──► Release: build ► smoke test ► publish :v1.2.0 ► GitHub Relea
 | Redeploy / roll back to a release | *Actions → Release → Run workflow* with that version |
 | Upstream engine update | The weekly *Upstream sync* PR → merge when green → tag a release |
 | Change a setting/secret | Update it in GitHub, then redeploy the current version |
-| New customer site | `ssh kordalo` → `cd ~/kordalo-deploy && bash scripts/add-site.sh acme.kordalo.com` |
+| New customer site | *Actions → New client site → Run workflow* with the subdomain (e.g. `acme` → `acme.kordalo.com`), then approve. Needs a wildcard `*` A record (or one for that name) pointing at the server. Log in as Administrator with `ADMIN_PASSWORD`. Manual alternative: `ssh kordalo` → `cd ~/kordalo-deploy && bash scripts/add-site.sh acme.kordalo.com` |
 | Logs / status | `ssh kordalo` → `cd ~/kordalo-deploy && docker compose ps` / `docker compose logs -f backend` |
 | Disaster recovery | New server (steps 3–4) → `DEPLOY_HOST` = new IP → `ssh kordalo` → `bash ~/kordalo-deploy/scripts/restore.sh` after one deploy run |
 

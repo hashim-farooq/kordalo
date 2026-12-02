@@ -109,13 +109,17 @@ class TraderDeskTestCase(IntegrationTestCase):
 		ensure_company()
 		cls.cash = frappe.db.get_value("Account", {"company": COMPANY, "account_type": "Cash", "is_group": 0})
 
-	def set_ownership(self, enabled: bool):
-		settings = frappe.get_doc("Trader Desk Settings")
-		settings.company = COMPANY
+	def set_ownership(self, enabled: bool, company: str = COMPANY):
+		name = company
+		if frappe.db.exists("Trader Desk Company Settings", name):
+			settings = frappe.get_doc("Trader Desk Company Settings", name)
+		else:
+			settings = frappe.new_doc("Trader Desk Company Settings")
+			settings.company = company
 		settings.supplier_ownership = 1 if enabled else 0
 		settings.default_warehouse = None
 		settings.save()
-		frappe.clear_document_cache("Trader Desk Settings", "Trader Desk Settings")
+		frappe.clear_document_cache("Trader Desk Company Settings", name)
 
 	def setUp(self):
 		super().setUp()
@@ -346,3 +350,155 @@ class TestToday(TraderDeskTestCase):
 		self.assertEqual(flt(after["cogs"] - before["cogs"], 2), 50)
 		self.assertEqual(flt(after["payable"] - before["payable"], 2), 100)
 		self.assertEqual(flt(after["cash"] - before["cash"], 2), 80)
+
+
+class TestCompanySettings(TraderDeskTestCase):
+	def test_each_company_has_its_own_options(self):
+		second = "_TD Second Co"
+		if not frappe.db.exists("Company", second):
+			frappe.get_doc(
+				{
+					"doctype": "Company",
+					"company_name": second,
+					"abbr": "TDS",
+					"default_currency": "INR",
+					"country": "India",
+					"create_chart_of_accounts_based_on": "Standard Template",
+					"chart_of_accounts": "Standard",
+				}
+			).insert()
+		self.set_ownership(True, COMPANY)
+		self.set_ownership(False, second)
+		self.assertEqual(ledger.settings(COMPANY).supplier_ownership, 1)
+		self.assertEqual(ledger.settings(second).supplier_ownership, 0)
+
+		supplier = make_supplier("Split")
+		self.assertTrue(
+			frappe.db.get_value("Warehouse", ledger.purchase_warehouse(COMPANY, supplier), "trader_supplier")
+		)
+		self.assertFalse(
+			frappe.db.get_value("Warehouse", ledger.purchase_warehouse(second, supplier), "trader_supplier")
+		)
+
+	def test_unconfigured_company_gets_defaults(self):
+		frappe.db.delete("Trader Desk Company Settings", {"company": COMPANY})
+		frappe.clear_document_cache("Trader Desk Company Settings", COMPANY)
+		self.assertEqual(ledger.settings(COMPANY).supplier_ownership, 0)
+		self.assertIsNone(ledger.settings(COMPANY).walk_in_customer)
+
+	def test_old_site_wide_values_move_to_the_company(self):
+		from trader_desk.patches.move_settings_to_company import execute
+
+		frappe.db.delete("Trader Desk Company Settings", {"company": COMPANY})
+		customer = make_customer("Walk-in")
+		frappe.db.delete("Singles", {"doctype": "Trader Desk Settings"})
+		for field, value in (
+			("company", COMPANY),
+			("supplier_ownership", "1"),
+			("walk_in_customer", customer),
+		):
+			frappe.db.sql(
+				"INSERT INTO `tabSingles` (doctype, field, value) VALUES ('Trader Desk Settings', %s, %s)",
+				(field, value),
+			)
+		execute()
+		moved = frappe.get_doc("Trader Desk Company Settings", COMPANY)
+		self.assertEqual(moved.supplier_ownership, 1)
+		self.assertEqual(moved.walk_in_customer, customer)
+		self.assertEqual(frappe.db.get_single_value("Trader Desk Settings", "company"), COMPANY)
+
+
+def bdf_workbook(supplier: str, item: str, opening_balance: float = 0) -> bytes:
+	"""A small workbook in the same layout as the BDF trading sheet."""
+	import io
+
+	from openpyxl import Workbook
+
+	wb = Workbook()
+	stock = wb.active
+	stock.title = "Supplier-Item Stock"
+	stock.append(["BDF — Supplier-wise & Item-wise Opening/Closing Stock"])
+	stock.append(["Enter opening quantity ..."])
+	stock.append(
+		[
+			"Supplier",
+			"Item",
+			"Opening Stock Qty (input)",
+			"Opening Cost / Unit (input)",
+			"Opening Selling Price / Unit (input)",
+			"Opening Stock Cost",
+		]
+	)
+	stock.append([supplier, item, 10, 50, 70, 500])
+	stock.append([supplier, f"{item} Spare", None, None, None, 0])
+	stock.append([supplier, f"{item} Loose", 2500.5, None, 0.9, 0])
+	ledger_ws = wb.create_sheet("Supplier Ledger Summary")
+	for _ in range(4):
+		ledger_ws.append(["x"])
+	ledger_ws.append(["Supplier", "Opening Balance (Rs.)", "Total Purchases (Rs.)"])
+	ledger_ws.append([supplier, opening_balance or None, 0])
+	entries = wb.create_sheet("Profit Entries")
+	entries.append(["BDF — Profit Entry Register"])
+	entries.append(["Date", "Supplier", "Item", "Opening Qty"])
+	entries.append([getdate("2026-10-24"), supplier, item, 5])
+	buffer = io.BytesIO()
+	wb.save(buffer)
+	return buffer.getvalue()
+
+
+class TestWorkbookImport(TraderDeskTestCase):
+	def test_preview_writes_nothing_and_import_creates_everything(self):
+		import base64
+
+		self.set_ownership(True)
+		tag = frappe.generate_hash(length=6)
+		supplier, item = f"_TD Vendor {tag}", f"_TD Badam {tag}"
+		content = base64.b64encode(bdf_workbook(supplier, item, opening_balance=1200)).decode()
+
+		from trader_desk import workbook_import
+
+		preview = workbook_import.preview(content, COMPANY, "Gram")
+		self.assertIn(supplier, preview["new_suppliers"])
+		self.assertEqual(sorted(preview["new_items"]), sorted([item, f"{item} Spare", f"{item} Loose"]))
+		self.assertEqual(preview["new_items_by_weight"], [f"{item} Loose"])
+		self.assertEqual(preview["opening_stock_rows"], 1)
+		self.assertEqual(preview["missing_cost"], [f"{supplier} / {item} Loose"])
+		self.assertEqual(preview["opening_stock_value"], 500)
+		self.assertEqual(preview["opening_balance_total"], 1200)
+		self.assertEqual(preview["history_rows"], 1)
+		self.assertFalse(frappe.db.exists("Supplier", {"supplier_name": supplier}))
+
+		result = workbook_import.import_workbook(COMPANY, content, today(), unit="Gram")
+		self.assertEqual(result["created_suppliers"], 1)
+		self.assertEqual(result["created_items"], 3)
+		self.assertEqual(result["skipped_missing_cost"], [f"{supplier} / {item} Loose"])
+		self.assertEqual(frappe.db.get_value("Item", f"{item} Loose", "stock_uom"), "Gram")
+		self.assertEqual(frappe.db.get_value("Item", item, "stock_uom"), "Nos")
+		supplier_id = frappe.db.get_value("Supplier", {"supplier_name": supplier})
+		warehouse = ledger.supplier_warehouse(COMPANY, supplier_id)
+		self.assertEqual(self.bin_qty(item, warehouse), 10)
+		row = next(
+			r
+			for r in reports.partner_balances(COMPANY, today(), today(), "Supplier")
+			if r["party"] == supplier_id
+		)
+		self.assertEqual(row["closing"], 1200)
+		self.assertEqual(flt(frappe.db.get_value("Item Price", {"item_code": item}, "price_list_rate")), 70)
+
+		again = workbook_import.preview(content, COMPANY)
+		self.assertEqual(again["new_suppliers"], [])
+		self.assertEqual(again["new_items"], [])
+		self.assertEqual(again["opening_stock_rows"], 0)
+		self.assertEqual(again["already_stocked"], [f"{supplier} / {item}"])
+
+		repeat = workbook_import.import_workbook(COMPANY, content, today(), unit="Gram")
+		self.assertIsNone(repeat["opening_stock"])
+		self.assertEqual(self.bin_qty(item, warehouse), 10)
+
+	def test_rejects_a_file_that_is_not_a_workbook(self):
+		import base64
+
+		from trader_desk import workbook_import
+
+		with self.assertRaises(frappe.ValidationError):
+			workbook_import.preview(base64.b64encode(b"not a workbook").decode())

@@ -9,6 +9,8 @@ from frappe.utils import flt, getdate, nowtime
 
 from trader_desk.ledger import default_warehouse, settings, supplier_warehouse, temporary_opening_account
 
+BATCH_SIZE = 100
+
 COLUMNS = {
 	"supplier": ("supplier",),
 	"item": ("item", "item code", "item name", "product"),
@@ -30,7 +32,7 @@ def _lookup(doctype: str, value: str, title_field: str) -> str | None:
 	value = (value or "").strip()
 	if not value:
 		return None
-	return frappe.db.exists(doctype, value) and value or frappe.db.get_value(doctype, {title_field: value})
+	return frappe.db.exists(doctype, value) or frappe.db.get_value(doctype, {title_field: value})
 
 
 def selling_price_list() -> str:
@@ -78,8 +80,14 @@ def parse(content: str) -> list[dict]:
 
 
 def import_opening_stock(company: str, content: str, posting_date=None, update_prices: bool = False) -> dict:
-	parsed = parse(content)
-	ownership = settings().supplier_ownership
+	return post_opening_stock(company, parse(content), posting_date, update_prices)
+
+
+def post_opening_stock(
+	company: str, parsed: list[dict], posting_date=None, update_prices: bool = False
+) -> dict:
+	"""Post rows of {supplier, item, qty, cost, price} as one Opening Stock reconciliation."""
+	ownership = settings(company).supplier_ownership
 	unknown_suppliers, unknown_items = set(), set()
 	totals: dict[tuple, list[float]] = {}
 	prices: dict[str, float] = {}
@@ -107,17 +115,7 @@ def import_opening_stock(company: str, content: str, posting_date=None, update_p
 	if not totals:
 		frappe.throw(_("No rows could be imported."))
 
-	reconciliation = frappe.new_doc("Stock Reconciliation")
-	reconciliation.update(
-		{
-			"company": company,
-			"purpose": "Opening Stock",
-			"posting_date": getdate(posting_date),
-			"posting_time": nowtime(),
-			"set_posting_time": 1,
-			"expense_account": temporary_opening_account(company),
-		}
-	)
+	rows = []
 	for (item_code, warehouse), (qty, value) in totals.items():
 		bin_row = frappe.db.get_value(
 			"Bin",
@@ -127,24 +125,43 @@ def import_opening_stock(company: str, content: str, posting_date=None, update_p
 		) or frappe._dict(actual_qty=0, stock_value=0)
 		new_qty = flt(bin_row.actual_qty) + qty
 		new_value = flt(bin_row.stock_value) + value
-		reconciliation.append(
-			"items",
+		rows.append(
 			{
 				"item_code": item_code,
 				"warehouse": warehouse,
 				"qty": new_qty,
 				"valuation_rate": flt(new_value / new_qty, 6) if new_qty else 0,
-			},
+			}
 		)
-	reconciliation.insert()
-	reconciliation.submit()
+
+	# Kordalo submits reconciliations of more than 100 rows in the background; batches of
+	# BATCH_SIZE post at once, so the import finishes (or fails) as a whole.
+	names = []
+	for start in range(0, len(rows), BATCH_SIZE):
+		reconciliation = frappe.new_doc("Stock Reconciliation")
+		reconciliation.update(
+			{
+				"company": company,
+				"purpose": "Opening Stock",
+				"posting_date": getdate(posting_date),
+				"posting_time": nowtime(),
+				"set_posting_time": 1,
+				"expense_account": temporary_opening_account(company),
+			}
+		)
+		for row in rows[start : start + BATCH_SIZE]:
+			reconciliation.append("items", row)
+		reconciliation.insert()
+		reconciliation.submit()
+		names.append(reconciliation.name)
 
 	if update_prices:
 		for item_code, price in prices.items():
 			set_selling_price(item_code, price)
 
 	return {
-		"name": reconciliation.name,
+		"name": names[0],
+		"names": names,
 		"rows": len(totals),
 		"unknown_suppliers": sorted(unknown_suppliers),
 		"unknown_items": sorted(unknown_items),

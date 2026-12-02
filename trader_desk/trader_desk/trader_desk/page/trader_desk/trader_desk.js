@@ -601,11 +601,16 @@ class TraderDesk {
 	render_setup() {
 		const s = this.ctx.settings;
 		this.$content.html(
-			`<div class="row"><div class="col-md-7 td-settings"></div></div>
+			`<h5>${__("Settings for {0}", [this.esc(this.company())])}</h5>
+			<p class="text-muted">${__(
+				"Each company has its own Trader Desk settings. Switch company at the top to set up another one."
+			)}</p>
+			<div class="row"><div class="col-md-7 td-settings"></div></div>
 			<div class="td-section"><h5>${__("Opening balances & stock")}</h5>
 				<div class="td-toolbar">
 					<button class="btn btn-sm btn-default td-opening">${__("Enter Opening Balances")}</button>
 					<button class="btn btn-sm btn-default td-import">${__("Import Opening Stock")}</button>
+					<button class="btn btn-sm btn-primary td-workbook">${__("Import Excel Workbook")}</button>
 				</div>
 			</div>
 			<p class="text-muted">${
@@ -684,6 +689,7 @@ class TraderDesk {
 		}
 		this.$content.find(".td-opening").on("click", () => this.opening_balances());
 		this.$content.find(".td-import").on("click", () => this.import_stock());
+		this.$content.find(".td-workbook").on("click", () => this.import_workbook());
 	}
 
 	opening_balances() {
@@ -752,6 +758,154 @@ class TraderDesk {
 					this.done(__("Opening balances posted."));
 				});
 			},
+		});
+		dialog.show();
+	}
+
+	import_workbook() {
+		let content = null;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Import Excel Workbook"),
+			size: "large",
+			fields: [
+				{
+					fieldname: "file",
+					fieldtype: "HTML",
+					options: `<div class="form-group"><label class="control-label">${__(
+						"Workbook (.xlsx)"
+					)}</label>
+						<input type="file" accept=".xlsx" class="form-control td-xlsx">
+						<p class="help-box small text-muted">${__(
+							"Reads the Supplier-Item Stock, Supplier Ledger Summary, Profit Entries and Suppliers-New tabs. Nothing is saved until you press Import."
+						)}</p></div>`,
+				},
+				{
+					fieldname: "posting_date",
+					label: __("Opening date"),
+					fieldtype: "Date",
+					reqd: 1,
+					default: frappe.datetime.get_today(),
+				},
+				{
+					fieldname: "unit",
+					label: __("Unit for goods sold by weight"),
+					fieldtype: "Select",
+					options: "Kg\nGram",
+					default: "Kg",
+					description: __("Use the unit the sheet's quantities and rates are in."),
+					change: () => content && preview(),
+				},
+				{
+					fieldname: "update_prices",
+					label: __("Also set item selling prices"),
+					fieldtype: "Check",
+					default: 1,
+				},
+				{ fieldname: "summary", fieldtype: "HTML" },
+			],
+			primary_action_label: __("Import"),
+			primary_action: (values) => {
+				if (!content) {
+					frappe.msgprint(__("Choose the workbook first."));
+					return;
+				}
+				const args = {
+					content,
+					posting_date: values.posting_date,
+					update_prices: values.update_prices,
+					unit: values.unit,
+				};
+				this.call("import_workbook", args, true).then((r) => {
+					dialog.hide();
+					const skipped = r.skipped_missing_cost.length + r.skipped_already_stocked.length;
+					frappe.msgprint(
+						__(
+							"Created {0} suppliers and {1} items. Opening stock: {2} rows. Opening balances: {3}. Skipped stock rows: {4}.",
+							[
+								r.created_suppliers,
+								r.created_items,
+								r.opening_stock ? r.opening_stock.rows : 0,
+								r.opening_balances ? __("posted") : __("none"),
+								skipped,
+							]
+						)
+					);
+					this.done(__("Workbook imported."));
+				});
+			},
+		});
+		const list = (names) =>
+			names.length
+				? `<div class="small text-muted">${this.esc(names.slice(0, 30).join(", "))}${
+						names.length > 30 ? " …" : ""
+				  }</div>`
+				: "";
+		const preview = () => {
+			dialog.get_primary_btn().prop("disabled", true);
+			this.call("preview_workbook", { content, unit: dialog.get_value("unit") }, true).then((p) => {
+				const items = [
+					`<li>${__("Suppliers: {0} found, {1} new will be created", [
+						p.suppliers,
+						p.new_suppliers.length,
+					])}${list(p.new_suppliers)}</li>`,
+					`<li>${__("Items: {0} found, {1} new will be created", [
+						p.items,
+						p.new_items.length,
+					])}${list(p.new_items)}</li>`,
+					`<li>${__("{0} of the new items are sold by weight and will use the unit {1}", [
+						p.new_items_by_weight.length,
+						this.esc(p.weight_uom || "-"),
+					])}</li>`,
+					`<li>${__("Opening stock: {0} supplier-item rows worth {1} at cost", [
+						p.opening_stock_rows,
+						this.money(p.opening_stock_value),
+					])}</li>`,
+				];
+				if (p.missing_cost.length) {
+					items.push(
+						`<li class="text-danger">${__(
+							"{0} rows have a quantity but no cost and will be skipped. Fill in Opening Cost / Unit in the sheet and import again.",
+							[p.missing_cost.length]
+						)}${list(p.missing_cost)}</li>`
+					);
+				}
+				if (p.already_stocked.length) {
+					items.push(
+						`<li>${__("{0} rows already have stock and will be skipped", [
+							p.already_stocked.length,
+						])}${list(p.already_stocked)}</li>`
+					);
+				}
+				items.push(
+					`<li>${__("Supplier opening balances: {0} ({1})", [
+						p.opening_balances,
+						this.money(p.opening_balance_total),
+					])}</li>`
+				);
+				items.push(
+					`<li class="text-muted">${__(
+						"Profit Entries: {0} rows ({1} to {2}) are not imported; enter trades from the opening date on.",
+						[p.history_rows, p.history_from || "-", p.history_to || "-"]
+					)}</li>`
+				);
+				dialog.fields_dict.summary.$wrapper.html(
+					`<div class="td-section"><h5>${__("What will happen")}</h5><ul>${items.join(
+						""
+					)}</ul></div>`
+				);
+				dialog.get_primary_btn().prop("disabled", false);
+			});
+		};
+		dialog.get_primary_btn().prop("disabled", true);
+		dialog.$wrapper.find(".td-xlsx").on("change", (e) => {
+			const file = e.target.files[0];
+			if (!file) return;
+			const reader = new FileReader();
+			reader.onload = () => {
+				content = reader.result;
+				preview();
+			};
+			reader.readAsDataURL(file);
 		});
 		dialog.show();
 	}

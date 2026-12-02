@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate
 
-from trader_desk import journal, ledger, opening_stock, reports, trade
+from trader_desk import journal, ledger, opening_stock, reports, trade, workbook_import
 
 
 def _company(company: str | None) -> str:
@@ -25,7 +25,7 @@ def _can_read_stock():
 @frappe.whitelist()
 def get_context(company: str | None = None) -> dict:
 	company = _company(company)
-	settings = ledger.settings()
+	settings = ledger.settings(company)
 	return {
 		"company": company,
 		"currency": ledger.company_value(company, "default_currency"),
@@ -256,24 +256,63 @@ def import_opening_stock(
 
 @frappe.whitelist(methods=["POST"])
 def save_settings(values: str) -> dict:
+	"""Save this company's Trader Desk options, and the site-wide average costing switch."""
 	frappe.only_for(("System Manager", "Accounts Manager"))
 	values = frappe.parse_json(values) or {}
-	doc = frappe.get_doc("Trader Desk Settings")
-	for field in ("company", "walk_in_customer", "default_cash_account", "default_warehouse"):
+	company = _company(values.get("company"))
+
+	if frappe.db.exists("Trader Desk Company Settings", company):
+		doc = frappe.get_doc("Trader Desk Company Settings", company)
+	else:
+		doc = frappe.new_doc("Trader Desk Company Settings")
+		doc.company = company
+	for field in ("walk_in_customer", "default_cash_account", "default_warehouse"):
 		if field in values:
 			doc.set(field, values.get(field) or None)
 	if "supplier_ownership" in values:
 		doc.supplier_ownership = cint(values["supplier_ownership"])
+	if doc.supplier_ownership:
+		doc.supplier_stock_parent = ledger.supplier_stock_parent(company)
+	doc.flags.ignore_permissions = True
+	doc.save()
+
+	site = frappe.get_doc("Trader Desk Settings")
+	if not site.company:
+		site.company = company
 	if "average_costing" in values:
-		doc.average_costing = cint(values["average_costing"])
+		site.average_costing = cint(values["average_costing"])
 		stock_settings = frappe.get_doc("Stock Settings")
-		if doc.average_costing and stock_settings.valuation_method != "Moving Average":
+		if site.average_costing and stock_settings.valuation_method != "Moving Average":
 			# Saved through the document so the standard guard against changing the method
 			# after stock transactions still applies.
 			stock_settings.valuation_method = "Moving Average"
 			stock_settings.save()
-	doc.flags.ignore_permissions = True
-	doc.save()
-	if doc.supplier_ownership and doc.company:
-		doc.db_set("supplier_stock_parent", ledger.supplier_stock_parent(doc.company))
-	return get_context(doc.company)
+	site.flags.ignore_permissions = True
+	site.save()
+	return get_context(company)
+
+
+def _can_setup():
+	frappe.only_for(("System Manager", "Accounts Manager"))
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_workbook(content: str, company: str | None = None, unit: str | None = None) -> dict:
+	"""What importing this workbook would create and post. Writes nothing."""
+	company = _company(company)
+	_can_setup()
+	return workbook_import.preview(content, company, unit)
+
+
+@frappe.whitelist(methods=["POST"])
+def import_workbook(
+	content: str,
+	company: str | None = None,
+	posting_date: str | None = None,
+	update_prices: int = 1,
+	unit: str | None = None,
+) -> dict:
+	_can_setup()
+	return workbook_import.import_workbook(
+		_company(company), content, posting_date, cint(update_prices), unit or None
+	)

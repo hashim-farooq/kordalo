@@ -13,14 +13,30 @@ STOCK_EXPENSE_TYPES = (
 )
 
 
-def settings():
+COMPANY_DEFAULTS = {
+	"supplier_ownership": 0,
+	"walk_in_customer": None,
+	"default_cash_account": None,
+	"default_warehouse": None,
+	"supplier_stock_parent": None,
+}
+
+
+def site_settings():
 	return frappe.get_cached_doc("Trader Desk Settings")
+
+
+def settings(company: str):
+	"""This company's Trader Desk options (defaults when it has never been set up)."""
+	if frappe.db.exists("Trader Desk Company Settings", company):
+		return frappe.get_cached_doc("Trader Desk Company Settings", company)
+	return frappe._dict(COMPANY_DEFAULTS, company=company)
 
 
 def resolve_company(company: str | None = None) -> str:
 	company = (
 		company
-		or settings().company
+		or site_settings().company
 		or frappe.defaults.get_user_default("Company")
 		or frappe.db.get_single_value("Global Defaults", "default_company")
 	)
@@ -141,7 +157,7 @@ def temporary_opening_account(company: str) -> str:
 
 
 def default_warehouse(company: str) -> str:
-	configured = settings().default_warehouse
+	configured = settings(company).default_warehouse
 	if configured and frappe.db.get_value("Warehouse", configured, "company") == company:
 		return configured
 	warehouse = frappe.db.get_value(
@@ -209,6 +225,6 @@ def _unique_warehouse_name(company: str, base: str) -> str:
 
 
 def purchase_warehouse(company: str, supplier: str) -> str:
-	if settings().supplier_ownership:
+	if settings(company).supplier_ownership:
 		return supplier_warehouse(company, supplier)
 	return default_warehouse(company)
