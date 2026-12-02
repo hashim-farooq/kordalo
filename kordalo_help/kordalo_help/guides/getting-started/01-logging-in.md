@@ -16,7 +16,7 @@ keywords: [login, log in, sign in, logout, log out, forgot password, password re
 3. Type your password in **Password**.
 4. Click **Continue**.
 
-You now see the apps screen. If you only use one app (for example Trader Desk), click its icon to start work.
+You now see the apps screen, with a tile for each app you can use (for example **Kordalo**, **Trader Desk** and **Help**). Click a tile to start work.
 
 Your login (email and first password) is given to you by the business owner or by Kordalo support when your user is created.
 
@@ -25,10 +25,12 @@ Your login (email and first password) is given to you by the business owner or b
 1. On the **Sign In** page, click **Forgot password?**
 2. Type your email address in **Email**.
 3. Click **Send Link**.
-4. Open the email from Kordalo and click the link in it.
-5. Choose a new password and save it.
+4. A message says that if the email is registered, reset instructions have been sent. Open the email from Kordalo and click the link in it. The link works for about 20 minutes only.
+5. On the **Set Password** page, type your new password in **New Password** and again in **Confirm New Password**, then click **Confirm**.
 
-If no email arrives, check your spam folder and wait a few minutes. If it still does not come, ask your owner (or the person who manages users) to reset your password. See *Resetting a User's Password*.
+The password must be strong enough: at least 8 characters, with a number or special character. If it is too weak, Kordalo shows "Password requirements not met" with tips; choose a longer one.
+
+If no email arrives, check your spam folder and wait a few minutes. The message on screen is the same even if the email address is wrong, so check you typed it correctly. If it still does not come, ask your owner (or the person who manages users) to reset your password. See *Resetting a User's Password*.
 
 ## Logging out
 
@@ -40,5 +42,6 @@ Always log out on a shared shop computer, so the next person cannot use your log
 ## Common problems when logging in
 
 - **"Invalid login credentials" or a similar message:** check the email has no spaces, and check Caps Lock is off. Passwords are case-sensitive.
-- **Your account is disabled:** only a user with the System Manager role can enable it again (the **Enabled** tick on your User record).
-- **You were logged out on your own:** if someone changed your password with **Logout From All Devices After Changing Password** ticked, every device is logged out. Log in again with the new password.
+- **"User disabled or missing":** your user has been switched off. Only a user with the System Manager role (usually the owner) can tick **Enabled** on your User record again.
+- **"Your account has been locked and will resume after 60 seconds":** too many wrong passwords in a row (10). Wait a minute and try again carefully, or use **Forgot password?**.
+- **You were logged out on your own:** if someone changed your password with **Logout From All Devices After Changing Password** ticked, every device is logged out. Log in again with the new password. You are also logged out after about a week without using Kordalo; just sign in again.

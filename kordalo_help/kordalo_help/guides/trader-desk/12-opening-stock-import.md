@@ -12,6 +12,7 @@ keywords: [opening stock, purana maal, stock import, csv, upload stock, initial 
 
 ## Before you start
 
+- You need the **Stock Manager** role (the Owner and Accountant presets have it). Without it the import stops with a permission message.
 - Create the items and suppliers first. Rows with an item or supplier Kordalo cannot find are skipped.
 - If you want supplier-wise stock, turn on **Track stock separately for each supplier** in Setup **before** importing.
 - If you keep your records in the trading Excel workbook, **Import Excel Workbook** does items, suppliers and stock in one step. See *Importing Your Excel Workbook*.
@@ -25,22 +26,29 @@ Make a sheet with these column headings in the first row (the order does not mat
 | **Supplier** | Optional | Supplier name or ID. Leave empty for stock not owned by a supplier. |
 | **Item** | Yes | Item code or item name. |
 | **Opening Qty** | Yes | Quantity in the item's unit (for example Kg). |
-| **Opening Cost / Unit** | Recommended | Cost per unit. |
+| **Opening Cost / Unit** | Yes, in practice | Cost per unit. A row with a quantity but no cost stops the whole import (see below). |
 | **Opening Selling Price / Unit** | Optional | Selling price per unit. |
 
-Kordalo also accepts some other heading names, such as **Qty** or **Quantity**, **Cost** or **Rate**, and **Selling Price** or **Price**. Commas in numbers are fine.
+Kordalo also accepts some other heading names, such as **Qty** or **Quantity**, **Cost** or **Rate**, and **Selling Price** or **Price**. Commas in numbers are fine. Rows with a zero or empty quantity are skipped. If the **Item** or **Opening Qty** heading is missing you see "Missing column: ...".
+
+If the **Supplier** is empty, or **Track stock separately for each supplier** is off, the row goes into the default warehouse.
 
 In Excel, save the sheet with **File → Save As → CSV**. If you use the trading workbook, save its **Supplier-Item Stock** sheet as CSV.
 
 ## Importing
 
 1. Open Trader Desk → **Setup** → **Import Opening Stock**.
-2. Set the **Date**: your start date.
+2. Set the **Date**: your start date (the same date you used for opening balances). It must be inside your fiscal year.
 3. Under **Opening stock CSV**, choose the file.
 4. Tick **Also update item selling prices** if your file has selling prices and you want them saved on the items.
 5. Click **Import**.
 
-A green message "Opening stock imported." appears. If some rows were skipped, a message lists the "Unknown suppliers" and "Unknown items". Create them and import just those rows again.
+A green message "Opening stock imported." appears. If some rows were skipped, a message lists the "Unknown suppliers" and "Unknown items". Create them and import a file with just those rows (importing the whole file again would add the other rows twice).
+
+If nothing is imported:
+
+- **"No rows could be imported."**: no row had a known item and a quantity above zero.
+- **"Valuation Rate required for Item ... at row ..."**: a row has no cost. Fill in **Opening Cost / Unit** for every row and import again. Nothing was saved, so you can simply retry.
 
 ## What happens
 
@@ -51,6 +59,8 @@ A green message "Opening stock imported." appears. If some rows were skipped, a 
 
 ## Items that already have stock history
 
-If an item already has purchases, sales or earlier opening stock in that warehouse, its row is still imported: Kordalo records it as a normal stock count (purpose **Stock Reconciliation**) instead of **Opening Stock**. The quantity in the file is **added** to the stock that is already there, at the cost in the file.
+If an item already has purchases, sales or earlier opening stock in that warehouse, its row is still imported: Kordalo records it as a normal stock count (purpose **Stock Reconciliation**) instead of **Opening Stock**. The quantity in the file is **added** to the stock that is already there, and the item's cost becomes the average of the old stock and the file's cost. In the **Stock & Profit** tab these rows show as a negative **Loss** rather than **Received**.
+
+For such items, use today's date (or a date after their last purchase or sale), not an earlier start date. An earlier date can count the later purchases and sales twice.
 
 Because quantities are added, do not import the same file twice. If you need to undo an import, cancel its Stock Reconciliation (type `Stock Reconciliation List` in the search bar, open it, click **Cancel**) before any sales of those items.

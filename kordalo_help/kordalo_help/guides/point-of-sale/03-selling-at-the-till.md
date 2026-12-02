@@ -8,7 +8,7 @@ keywords: [pos, point of sale, till, counter sale, cash sale, checkout, receipt,
 
 # Selling at the Till
 
-**Where:** Kordalo → **Selling** → **POS** → **POS** (the Point of Sale screen). The till must be open first (see *Opening the Till*).
+**Where:** Kordalo → **Selling** (in the column of icons on the left) → **POS** → **POS** (the Point of Sale screen), or type `Point of Sale` in the search bar. The till must be open first (see *Opening the Till*).
 
 ## Making a sale
 
@@ -17,7 +17,7 @@ keywords: [pos, point of sale, till, counter sale, cash sale, checkout, receipt,
 3. **Quantity**: click the item in the cart to open **Item Details**, and change **Quantity** (for example 2.5 for 2.5 Kg). You can also use the number pad.
 4. Repeat for every item. Check the **Grand Total**.
 5. Click **Checkout**.
-6. Choose the payment method (for example **Cash**) and type the amount the customer gave. Kordalo shows the **Change Amount** to give back.
+6. Click the payment method (for example **Cash**) and type the amount the customer gave. If the customer gave more than the bill, Kordalo shows the **Change Amount** to give back; if less, it shows the **Remaining Amount**.
 7. Click **Complete Order**.
 
 The sale is saved and submitted, and the stock goes down.
@@ -34,19 +34,26 @@ You can also click **New Invoice** at the top at any time to start a new sale.
 
 ## Discounts
 
-- **Discount on the whole sale:** in the cart, click **Add Discount** and type the discount percentage.
-- **Discount or price change on one item:** open the item in the cart. You can only change the rate or discount if the POS Profile allows it (**Allow User to Edit Rate**, **Allow User to Edit Discount**).
+- **Discount on the whole sale:** in the cart, click **Add Discount** and type the discount percentage. The **Add Discount** button only appears if the POS Profile has **Allow User to Edit Discount** ticked.
+- **Discount or price change on one item:** click the item in the cart and change **Rate** or **Discount (%)**. This only works if the POS Profile allows it (**Allow User to Edit Rate**, **Allow User to Edit Discount**). Otherwise you see "Editing … is not allowed as per POS Profile settings".
 
 ## Finding an earlier sale
 
-Click **Recent Orders** at the top. Search by invoice number or customer name. Click a sale to see it, print the receipt again, or start a return.
+1. Click **Recent Orders** at the top.
+2. The status filter next to the search box starts on **Draft**. Change it to **Paid** to see completed sales.
+3. Search by invoice number or customer name.
+4. Click a sale to see it. Then click **Print Receipt** to print it again, or **Return** to start a return for it.
+
+Click **Hide Recent Orders** to go back to selling.
 
 ## Common messages
 
 - **"You must select a customer before adding an item."**: choose the customer first.
 - **"You cannot submit the order without payment."**: enter the amount paid before **Complete Order**.
 - **"Price is not set for the item."**: the item has no price in the POS Profile's price list. Ask the manager to set a selling price (see *Items and Units*).
-- **Not Available** on an item: there is no stock of it in the till's warehouse.
+- **"Item Code: … is not available under warehouse …"** (**Not Available**): there is no stock of it in the till's warehouse. Receive the stock first.
+- **"Stock quantity not enough for Item Code: …"**: you asked for more than is in stock. Lower the quantity.
+- **"You cannot submit empty order."**: add at least one item.
 
 ## Other menu options
 

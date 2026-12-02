@@ -33,6 +33,7 @@ def get_context(company: str | None = None) -> dict:
 		"expense_accounts": ledger.expense_accounts(company),
 		"settings": {
 			"supplier_ownership": cint(settings.supplier_ownership),
+			"can_post_stock": cint(frappe.has_permission("Stock Reconciliation", "submit")),
 			"average_costing": frappe.db.get_single_value("Stock Settings", "valuation_method")
 			== "Moving Average",
 			"walk_in_customer": settings.walk_in_customer,
@@ -251,7 +252,16 @@ def post_opening_balances(
 def import_opening_stock(
 	content: str, company: str | None = None, posting_date: str | None = None, update_prices: int = 0
 ) -> dict:
+	_require_stock_manager()
 	return opening_stock.import_opening_stock(_company(company), content, posting_date, cint(update_prices))
+
+
+def _require_stock_manager() -> None:
+	if not frappe.has_permission("Stock Reconciliation", "submit"):
+		frappe.throw(
+			_("Posting opening stock needs the Stock Manager role. Ask the owner to add it to your user."),
+			frappe.PermissionError,
+		)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -283,6 +293,10 @@ def save_settings(values: str) -> dict:
 		site.average_costing = cint(values["average_costing"])
 		stock_settings = frappe.get_doc("Stock Settings")
 		if site.average_costing and stock_settings.valuation_method != "Moving Average":
+			if not frappe.has_permission("Stock Settings", "write"):
+				frappe.throw(
+					_("Changing how stock is valued needs the Stock Manager role."), frappe.PermissionError
+				)
 			# Saved through the document so the standard guard against changing the method
 			# after stock transactions still applies.
 			stock_settings.valuation_method = "Moving Average"
@@ -294,6 +308,7 @@ def save_settings(values: str) -> dict:
 
 def _can_setup():
 	frappe.only_for(("System Manager", "Accounts Manager"))
+	_require_stock_manager()
 
 
 @frappe.whitelist(methods=["POST"])

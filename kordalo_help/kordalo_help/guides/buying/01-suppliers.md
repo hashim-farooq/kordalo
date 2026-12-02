@@ -8,7 +8,7 @@ keywords: [supplier, vendor, beopari, aarhti, party, new supplier, add supplier,
 
 # Suppliers
 
-**Where:** Kordalo → **Buying** → **Setup** → **Supplier**. Also **Accounting** → **Invoicing** → **Payables** → **Supplier**, or type `Supplier List` in the search bar.
+**Where:** Kordalo → **Buying** (in the column of icons on the left) → **Supplier**, or type `Supplier List` in the search bar.
 
 ## Adding a supplier
 
@@ -16,8 +16,14 @@ keywords: [supplier, vendor, beopari, aarhti, party, new supplier, add supplier,
 2. Click **Add Supplier**. A quick-entry window opens.
 3. Type the **Supplier Name**.
 4. Set **Supplier Type**: **Company**, **Individual** or **Partnership**.
-5. Optionally add contact details (email, mobile) and an address.
+5. Optionally fill **Primary Contact Details** (**First Name**, **Email Id**, **Mobile Number**) and **Primary Address Details** (**Address Line 1**, **City**, **Country**). If you type an address or city, **Country** becomes required.
 6. Click **Save**. Or click **Edit Full Form** to fill in more.
+
+**Supplier Name** and **Supplier Type** are the only required fields.
+
+## Who can add suppliers
+
+Adding a supplier on this screen needs the **Purchase Master Manager** role. The standard Kordalo logins (Owner, Accountant, Trader) do not include it, so you may not see **Add Supplier** or may get "Not permitted". Ask Kordalo support (or a user who manages roles) to add **Purchase Master Manager** to your user. See *Adding Users and Roles*.
 
 In Trader Desk, the **Import Excel Workbook** button can also create suppliers in bulk from your workbook.
 

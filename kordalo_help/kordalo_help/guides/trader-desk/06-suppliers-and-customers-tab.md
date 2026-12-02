@@ -23,8 +23,8 @@ The highlighted button is the one you are looking at. The period comes from the 
 
 - **Name**: the supplier or customer. Click it to open their record.
 - **Opening**: balance before the **From** date.
-- **Purchases (Bills)** / **Sales (Invoices)**: bills or invoices posted in the period (amounts that increase the balance).
-- **Payments Made** / **Payments Received**: payments in the period (amounts that reduce the balance).
+- **Purchases (Bills)** / **Sales (Invoices)**: bills or invoices posted in the period (amounts that increase the balance). An opening balance dated inside the period is counted here, not in **Opening**.
+- **Payments Made** / **Payments Received**: payments in the period, plus returns (debit or credit notes) and anything else that reduces the balance.
 - **Closing Balance**: balance at the **To** date.
 - **Status**:
   - **Payable**: you owe this supplier.
@@ -32,7 +32,7 @@ The highlighted button is the one you are looking at. The period comes from the 
   - **Advance**: the balance is the other way round. You paid the supplier more than their bills, or the customer paid you more than their invoices.
   - **Settled**: nothing owed either way.
 
-The **Total** row at the bottom adds up each column. Only parties with at least one entry up to the **To** date are listed.
+The **Total** row at the bottom adds up each column.
 
 ## Pay or receive from the table
 
@@ -48,4 +48,8 @@ Click **Download CSV** to save the table as a file you can open in Excel.
 
 ## Opening balances
 
-If a party's **Opening** looks wrong at your start date, the opening balance may not have been entered. See *Opening Balances for Suppliers and Customers*.
+If a party's **Opening** looks wrong at your start date, the opening balance may not have been entered, or it is dated on or after the **From** date (then it shows under **Purchases (Bills)** / **Sales (Invoices)** instead). See *Opening Balances for Suppliers and Customers*.
+
+## If a party is missing
+
+Only suppliers or customers with at least one posted entry up to the **To** date are listed, so a new supplier with no bills yet does not appear. Check the **Company** and the **To** date at the top. If you see a "not permitted" message, you need the **Accounts User** role.

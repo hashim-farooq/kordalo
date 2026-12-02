@@ -8,7 +8,7 @@ keywords: [pay supplier, supplier payment, adaigi, payment entry, cash paid, ban
 
 # Paying Suppliers
 
-**Where:** Kordalo → **Accounting** → **Invoicing** → **Payments** → **Payment Entry**. Also from a submitted Purchase Invoice → **Create** → **Payment**.
+**Where:** Kordalo → **Accounts** (in the column of icons on the left) → **Payment Entry**, or type `New Payment Entry` in the search bar. Also from a submitted Purchase Invoice → **Create** → **Payment**.
 
 Trader Desk users can use **Pay Supplier** instead. It creates the same Payment Entry and settles the oldest bills first.
 
@@ -30,14 +30,20 @@ The bill becomes **Paid** or **Partly Paid**.
 3. Set **Party Type** to **Supplier** and choose the **Party**.
 4. Check **Account Paid From**.
 5. Type the **Paid Amount**.
-6. Click **Get Outstanding Invoices** and fetch the supplier's unpaid bills.
-7. Check the **Allocated** amounts in **Payment References**.
+6. Click **Get Outstanding Invoices**. In the **Filters** window, the **From Date** starts 30 days back, so older bills are left out: clear **From Date** or set it earlier. Keep **Allocate Payment Amount** ticked and click **Get Outstanding Invoices**.
+7. Check the **Allocated** amounts in **Payment References**, and remove rows you do not want to pay.
+
+The **Get Outstanding Invoices** button only appears after **Party**, **Account Paid From** and **Account Paid To** are filled.
 8. Save and **Submit**.
 
 ## Advance to a supplier
 
-To pay before you get the bill, make the Payment Entry without any bill rows. The amount stays as **Unallocated Amount**. When the bill comes, use the **Advance Payments** section on the Purchase Invoice (**Get Advances Paid**) to set the advance against it, or match it later with **Payment Reconciliation** (in **Invoicing** → **Payments**).
+To pay before you get the bill, make the Payment Entry without any bill rows. The amount stays as **Unallocated Amount**. When the bill comes, open the Purchase Invoice's **Payments** tab → **Advance Payments**, untick **Set Advances and Allocate (FIFO)** if it is ticked, and click **Get Advances Paid** to set the advance against it. Or match it later with **Payment Reconciliation** (type `Payment Reconciliation` in the search bar).
 
 ## Cancelling a wrong payment
 
-Open the Payment Entry and click **Cancel**. The bills it paid become unpaid again. Record the payment again correctly.
+Open the Payment Entry, click **Cancel** and confirm. The bills it paid become unpaid again. Record the payment again correctly (or click **Amend** on the cancelled entry to make a corrected copy).
+
+## Who can record payments
+
+You need the **Accounts User** or **Accounts Manager** role to make Payment Entries. Without it, **Create** → **Payment** does not appear on the bill.

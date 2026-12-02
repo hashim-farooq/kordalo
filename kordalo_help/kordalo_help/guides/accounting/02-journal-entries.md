@@ -8,7 +8,7 @@ keywords: [journal entry, jv, journal voucher, adjustment, transfer, contra, cas
 
 # Journal Entries
 
-**Where:** Kordalo → **Accounting** → **Invoicing** → **Payments** → **Journal Entry**, or type `New Journal Entry` in the search bar.
+**Where:** Kordalo → **Accounts** (in the column of icons on the left) → **Journal Entry**, or type `New Journal Entry` in the search bar.
 
 ## When to use a Journal Entry
 
@@ -24,15 +24,17 @@ For everyday work, use the right screen instead: Sales Invoice, Purchase Invoice
 ## Making a Journal Entry
 
 1. Open the **Journal Entry** list and click **Add Journal Entry**.
-2. Choose **Entry Type**. **Journal Entry** is the general type. Others include **Bank Entry**, **Cash Entry**, **Contra Entry** (cash ↔ bank) and **Opening Entry**.
+2. Choose **Entry Type**. **Journal Entry** is the general type. Others include **Bank Entry**, **Cash Entry**, **Contra Entry** (cash ↔ bank) and **Opening Entry**. A **Bank Entry** also needs **Reference Number** and **Reference Date** (for example the cheque number and date).
 3. Check the **Company** and set the **Posting Date**.
 4. In **Accounting Entries**, add at least two rows. For each row:
    - **Account**: the account.
-   - **Party Type** and **Party**: only for customer or supplier accounts (Debtors, Creditors).
+   - **Party Type** and **Party**: needed for customer or supplier accounts (Debtors, Creditors), and left empty for other accounts.
    - **Debit** or **Credit**: the amount.
 5. The **Total Debit** must equal the **Total Credit**. If not, **Difference (Dr - Cr)** shows the gap.
 6. Add a **User Remark** to explain the entry.
-7. Save, then **Submit**.
+7. Click **Save**, then **Submit**, and answer **Yes** to confirm.
+
+If Kordalo says "Total Debit must be equal to Total Credit", fix the amounts until **Difference (Dr - Cr)** is zero. Each row must have either a debit or a credit, not both and not neither. Making Journal Entries needs the **Accounts User** or **Accounts Manager** role.
 
 ## Example: depositing cash in the bank
 
@@ -53,6 +55,6 @@ If unsure, ask your accountant before submitting.
 
 ## Cancelling a Journal Entry
 
-Open it and click **Cancel**. To correct it, click **Amend** after cancelling, fix it and submit. Cancelled entries no longer count in any report.
+Open it, click **Cancel** and answer **Yes**. To correct it, click **Amend** after cancelling, fix it, save and submit. Cancelled entries no longer count in any report.
 
-For Journal Entries created by Trader Desk (expenses, drawings, wages, advances), see the correction steps in those guides, because Trader Desk keeps its own record as well.
+For Journal Entries created by Trader Desk (expenses, drawings, wages, advances): cancelling the Journal Entry also removes the matching line from Trader Desk. If one entry holds several people's wages, all of them are removed, so re-enter the ones that were right. Then make the correct entry again in Trader Desk rather than with **Amend**.

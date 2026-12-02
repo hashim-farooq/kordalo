@@ -29,13 +29,15 @@ When it is on:
 
 When it is off, all goods go into one default warehouse.
 
-Turn it on **before** you enter opening stock and purchases. Stock already in the default warehouse is not moved to supplier warehouses when you switch it on.
+Turn it on **before** you enter opening stock and purchases. Stock already in the default warehouse is not moved to supplier warehouses when you switch it on. If you turn it off later, Quick Sale only sells from the default warehouse, so stock left in supplier warehouses can no longer be sold from Trader Desk.
 
 ## Calculate average cost automatically
 
 When ticked, every purchase updates the item's weighted-average cost, and every sale and loss is valued at that average. This is usually what traders expect.
 
-This setting changes the **Default Valuation Method** in Stock Settings to **Moving Average** for the whole site, not just this company. Kordalo may refuse the change if stock transactions already exist, so set it before you start. Unticking it later does not switch the method back.
+This setting changes the **Default Valuation Method** in Stock Settings to **Moving Average** for the whole site, not just this company. Saving it needs the **Stock Manager** role. If stock transactions already exist, Kordalo refuses with "Can't change the valuation method, as there are transactions against some items which do not have its own valuation method", so set it before you start.
+
+The tick shows whether the site already uses Moving Average. Unticking it does not switch the method back, so after saving the box is ticked again.
 
 ## Walk-in customer
 
@@ -43,7 +45,9 @@ Choose the customer used for counter sales (for example a customer named "Walk-i
 
 ## Default cash / bank
 
-The cash or bank account filled in for you in **Paid from**, **Received into**, **Paid now from** and **Received now into** boxes. You can still pick another account each time.
+The cash or bank account filled in for you in the **Paid from** and **Received into** boxes (payments, expenses, wages, advances) and in Quick Sale's **Received now into**. Quick Purchase's **Paid now from** always starts empty. You can still pick another account each time.
+
+Only the company's cash and bank accounts are listed. If your bank account is missing, ask your accountant to set its **Account Type** to **Bank** (see *Chart of Accounts*).
 
 ## Default warehouse
 

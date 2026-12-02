@@ -189,6 +189,8 @@ def quick_sale(
 			continue
 		if flt(line.get("rate")) < 0:
 			frappe.throw(_("Rate cannot be negative."))
+		if not flt(line.get("rate")):
+			frappe.throw(_("Enter a rate for {0}; it would be sold for nothing.").format(line.item_code))
 		_check_item(line.item_code)
 		prepared.append((line, qty))
 	if not prepared:

@@ -123,16 +123,17 @@ def post_opening_stock(
 	if not totals:
 		frappe.throw(_("No rows could be imported."))
 
+	from kordalo.stock.utils import get_stock_balance
+
+	posting_time = nowtime()
 	rows = []
 	for (item_code, warehouse), (qty, value) in totals.items():
-		bin_row = frappe.db.get_value(
-			"Bin",
-			{"item_code": item_code, "warehouse": warehouse},
-			["actual_qty", "stock_value"],
-			as_dict=True,
-		) or frappe._dict(actual_qty=0, stock_value=0)
-		new_qty = flt(bin_row.actual_qty) + qty
-		new_value = flt(bin_row.stock_value) + value
+		# The stock already there on the posting date (not today), so back-dated imports add up.
+		old_qty, old_rate = get_stock_balance(
+			item_code, warehouse, getdate(posting_date), posting_time, with_valuation_rate=True
+		)[:2]
+		new_qty = flt(old_qty) + qty
+		new_value = flt(old_qty) * flt(old_rate) + value
 		rows.append(
 			{
 				"item_code": item_code,
@@ -158,7 +159,7 @@ def post_opening_stock(
 					"company": company,
 					"purpose": purpose,
 					"posting_date": getdate(posting_date),
-					"posting_time": nowtime(),
+					"posting_time": posting_time,
 					"set_posting_time": 1,
 					"expense_account": temporary_opening_account(company),
 				}

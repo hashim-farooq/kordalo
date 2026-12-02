@@ -8,17 +8,19 @@ keywords: [item, product, maal, cheez, new item, add item, unit, uom, kg, kilo, 
 
 # Items and Units (Kg vs Nos)
 
-**Where:** Kordalo → **Stock** → **Setup** → **Item**. Also **Selling** → **Items & Pricing** → **Item**, or type `Item List` in the search bar.
+**Where:** Kordalo → **Stock** (in the column of icons on the left) → **Item**. Also **Selling** → **Items** → **Item**, or type `Item List` in the search bar.
 
 ## Adding an item
 
-1. Open the **Item** list and click **Add Item**. A quick-entry window opens.
-2. **Item Code**: a short unique name, for example `ALMOND-MAMRA` or simply `Mamra Almonds`.
-3. **Item Name**: the name shown on invoices (can be the same as the code).
-4. **Item Group**: a category, for example **Products** or your own group like "Dry Fruits".
-5. **Default Unit of Measure**: the unit you count stock in. See the next section. This is the most important choice.
+1. Open the **Item** list and click **Add Item**. A small window opens.
+2. **Item Code** (mandatory): a short unique name, for example `ALMOND-MAMRA` or simply `Mamra Almonds`.
+3. **Item Name**: the name shown on invoices (if left empty, the code is used).
+4. **Item Group** (mandatory): a category, for example **Products** or your own group like "Dry Fruits".
+5. **Default Unit of Measure** (mandatory): the unit you count stock in. See the next section. This is the most important choice.
 6. Keep **Maintain Stock** ticked for goods you buy and sell. (Untick only for services.)
-7. Click **Save**, or **Edit Full Form** to set more.
+7. Click **Save**. To set a selling price at the same time, click **Edit Full Form** instead and see *Setting the selling price* below.
+
+Adding items needs the **Item Manager** role (the Owner and Accountant logins have it; the Trader and Cashier logins do not).
 
 In Trader Desk, the **Import Excel Workbook** button can create items in bulk from your workbook.
 
@@ -28,18 +30,20 @@ In Trader Desk, the **Import Excel Workbook** button can create items in bulk fr
 - **Gram**: also allows decimals. Use it only if your prices are per gram.
 - **Nos** (numbers) or **Unit**: for goods sold as whole pieces (packets, boxes, bottles). These are **whole numbers only**: you cannot sell 2.5 Nos.
 
-If you try to buy or sell a fraction of an item whose unit is Nos, Kordalo stops you with a message that the quantity must be a whole number. Change the item's unit to Kg if it is really sold by weight.
+If you try to buy or sell a fraction of an item whose unit is Nos, Kordalo stops you with "Row 1: Quantity (2.5) cannot be a fraction. To allow this, disable 'Must be Whole Number' in UOM Nos." Do not change the Nos unit; use Kg for items really sold by weight.
 
-Whether a unit allows decimals is set on the unit itself: **Stock** → **Setup** → **Unit of Measure (UOM)** → **Must be Whole Number**.
+Whether a unit allows decimals is set on the unit itself: **Stock** → **Setup** → **Unit of Measure (UOM)** → open the unit → **Must be Whole Number**.
 
-Choose the unit carefully before the first purchase. Once an item has stock transactions, Kordalo does not let you change its **Default Unit of Measure** directly.
+Choose the unit carefully before the first purchase. Once an item has stock transactions, Kordalo does not let you change its **Default Unit of Measure** ("Default Unit of Measure for Item ... cannot be changed directly because you have already made some transaction(s) with another UOM"). Then make a new item with the right unit and disable the old one.
 
 ## Setting the selling price
 
 Quick Sale, Point of Sale and Sales Invoices fill in the price from the selling price list (usually **Standard Selling**).
 
-- **For a new item:** on the full form, fill **Standard Selling Rate** before the first save.
-- **For an existing item:** open **Selling** → **Items & Pricing** → **Item Price**, click **Add Item Price**, choose the **Item Code**, the **Price List** (**Standard Selling**) and type the **Rate**. Save. To change a price, open the existing Item Price and change **Rate**.
+- **For a new item:** on the full form (**Edit Full Form**), fill **Standard Selling Rate** before the first save. The field disappears after the item is saved.
+- **For an existing item:** type `Item Price List` in the search bar, click **Add Item Price**, choose the **Item Code**, check the **UOM**, choose the **Price List** (**Standard Selling**) and type the **Rate**. Save. To change a price, open the existing Item Price for that item and price list and change **Rate**.
+
+Adding or changing selling prices needs the **Sales Master Manager** role, which none of the standard logins include. If you get "Not permitted", ask the owner to add that role (see *Adding Users and Roles*).
 
 The opening stock import and the Excel workbook import can also set selling prices.
 
@@ -49,4 +53,4 @@ You do not type the cost on the item. Kordalo works out the cost (**Valuation Ra
 
 ## Stopping an item
 
-To stop using an item without deleting it, open it and tick **Disabled**. It no longer appears for new sales and purchases, but its history stays.
+To stop using an item without deleting it, open it and tick **Disabled**, then save. It no longer appears for new sales and purchases, but its history stays.

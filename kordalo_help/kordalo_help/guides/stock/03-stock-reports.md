@@ -8,7 +8,7 @@ keywords: [stock balance, stock report, kitna maal, how much stock, closing stoc
 
 # Stock Balance and Stock Ledger Reports
 
-**Where:** Kordalo → **Stock** → **Reports** → **Stock Balance** or **Stock Ledger**. Or type the report name in the search bar.
+**Where:** Kordalo → **Stock** (in the column of icons on the left) → **Reports** → **Stock Balance** or **Stock Ledger**. Or type the report name in the search bar.
 
 ## Stock Balance: how much do I have?
 
@@ -26,6 +26,8 @@ Useful options:
 
 For a quick look at one item, open the item: its **Inventory** tab → **Stock Levels** shows stock per warehouse.
 
+If an item is missing, check the dates and filters, and tick **Include Zero Stock Items** if it has no stock. Only submitted documents count; drafts do not.
+
 ## Stock Ledger: every movement
 
 The **Stock Ledger** report lists every stock movement one by one: purchases, sales, returns, stock reconciliations and transfers. Each line shows the date, item, warehouse, quantity in or out, the balance after it, the valuation rate, and the document (**Voucher #**) that caused it.
@@ -42,4 +44,4 @@ The Trader Desk **Stock & Profit** tab shows quantities, value at cost, value at
 
 ## Downloading or printing a report
 
-On any report, use the menu at the top right to **Export** to Excel or CSV, or **Print**.
+On any report, use the **⋯** menu at the top right: **Export** (Excel or CSV), **Print** or **PDF**.

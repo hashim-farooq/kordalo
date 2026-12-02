@@ -22,13 +22,116 @@ STOPWORDS = frozenset(
 
 _SPLIT = re.compile(r"[\W_]+", re.U)
 
+# Roman Urdu (and a few common misspellings) as users type them, mapped to the words the guides use.
+URDU_STOPWORDS = frozenset(
+	"""aur ka ke ki ko se mein main me pe par hai hain tha thi the ho hoga hogi hua hui hue gaya gya gayi
+	kaise kese kesay kaisay kahan kidhar kya kyun kab jab tab yeh ye woh wo is us un isko usko unko mujhe
+	mera meri mere apna apni apne karna karni karne karun karoon karu kar kare karo krna kro hota hoti
+	sakta sakti sakte chahiye chahta chahte raha rahi rahe wala wali wale walay sirf bas bhi nahi nahin
+	na ab abhi dobara phir koi kuch sab sara sari dekhna dekhun dekhu dekhein pata chalega chalta
+	likhun likhni likhna dalun dalna daalna dena hona""".split()
+)
+
+SYNONYMS: dict[str, str] = {
+	"udhaar": "credit outstanding unpaid",
+	"udhar": "credit outstanding unpaid",
+	"udhaari": "credit outstanding",
+	"khata": "ledger balance",
+	"khaata": "ledger balance",
+	"khaate": "ledger balance",
+	"khate": "ledger balance",
+	"hisaab": "ledger balance account",
+	"hisab": "ledger balance account",
+	"baqi": "balance outstanding",
+	"baaqi": "balance outstanding",
+	"baqaya": "opening balance outstanding",
+	"bakaya": "opening balance outstanding",
+	"purane": "opening old",
+	"purana": "opening old",
+	"maal": "stock goods item",
+	"bikri": "sale sell",
+	"becha": "sale sell",
+	"bechna": "sale sell",
+	"farokht": "sale sell",
+	"khareed": "purchase buy",
+	"khareeda": "purchase buy",
+	"kharida": "purchase buy",
+	"liye": "purchase bought",
+	"kharcha": "expense",
+	"kharche": "expense",
+	"kiraya": "rent expense",
+	"bijli": "electricity expense",
+	"tankhwah": "salary wage",
+	"tankha": "salary wage",
+	"dihari": "daily wage",
+	"dihaari": "daily wage",
+	"mazdoori": "daily wage",
+	"mazdoor": "worker staff wage",
+	"peshgi": "advance",
+	"nafa": "profit",
+	"munafa": "profit",
+	"nuqsan": "loss",
+	"nuksan": "loss",
+	"galla": "till cash drawer",
+	"gallah": "till cash drawer",
+	"raseed": "receipt print",
+	"parchi": "receipt print invoice",
+	"bill": "invoice",
+	"wapas": "return",
+	"wapsi": "return",
+	"paise": "payment money",
+	"paisay": "payment money",
+	"raqam": "amount payment",
+	"diye": "paid payment received",
+	"diya": "paid payment",
+	"lene": "receivable owe",
+	"dene": "payable owe",
+	"tol": "weight kg",
+	"wazan": "weight kg",
+	"kilo": "kg",
+	"daam": "price rate",
+	"qeemat": "price rate",
+	"rate": "rate price",
+	"naya": "new add",
+	"nayi": "new add",
+	"naye": "new add",
+	"banda": "user person",
+	"ladka": "user staff",
+	"ladke": "user staff",
+	"login": "login user password",
+	"aaj": "today",
+	"kal": "yesterday date",
+	"galat": "wrong cancel correct",
+	"theek": "correct fix",
+	"alag": "separate",
+	"dukaan": "shop company",
+	"karobar": "company business",
+	"company": "company",
+	"reciept": "receipt",
+	"recipt": "receipt",
+	"purchse": "purchase",
+	"purchace": "purchase",
+	"stok": "stock",
+	"custmer": "customer",
+	"cust": "customer",
+	"suplier": "supplier",
+	"supplyer": "supplier",
+	"pasword": "password",
+	"invoce": "invoice",
+	"drawer": "drawer till cash",
+	"split": "payment mode split",
+	"partial": "part payment",
+}
+
 
 def tokenize(text: str) -> list[str]:
 	tokens: list[str] = []
 	for word in _SPLIT.split((text or "").lower()):
-		if len(word) < 2 or word in STOPWORDS:
+		if len(word) < 2 or word in STOPWORDS or word in URDU_STOPWORDS:
 			continue
-		tokens.append(stem(word))
+		for part in SYNONYMS.get(word, word).split():
+			if part not in STOPWORDS:
+				tokens.append(stem(part))
 	return tokens
 
 

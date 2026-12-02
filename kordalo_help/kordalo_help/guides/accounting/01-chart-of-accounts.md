@@ -8,7 +8,7 @@ keywords: [chart of accounts, accounts, coa, ledger accounts, add account, bank 
 
 # Chart of Accounts
 
-**Where:** Kordalo → **Accounting** → **Invoicing** → **Chart of Accounts**, or type `Chart of Accounts` in the search bar.
+**Where:** Kordalo → **Accounts** (in the column of icons on the left) → **Chart of Accounts**, or type `Chart of Accounts` in the search bar.
 
 ## How the chart is organised
 
@@ -27,8 +27,8 @@ Choose the **Company** at the top of the tree if you have more than one.
 ## Adding an account (for example a bank account)
 
 1. Open **Chart of Accounts**.
-2. Click the group the new account belongs under, for example **Bank Accounts** (inside **Current Assets**), or **Indirect Expenses** for a new expense.
-3. Click **Add Child**.
+2. Click the group the new account belongs under, for example **Bank Accounts** (inside **Application of Funds (Assets)** → **Current Assets**), or **Indirect Expenses** (inside **Expenses**) for a new expense. Click the arrow next to a group to open it.
+3. Click **Add Child** (it shows only on group accounts).
 4. Type the **New Account Name**, for example "Meezan Bank" or "Loading and Unloading".
 5. Leave **Is Group** unticked.
 6. Set **Account Type**:
@@ -36,15 +36,17 @@ Choose the **Company** at the top of the tree if you have more than one.
    - Leave empty for a normal expense account.
 7. Click **Create New**.
 
-New expense accounts appear in the Trader Desk **Expense type** list straight away.
+New expense accounts appear in the Trader Desk **Expense type** list the next time you open or reload Trader Desk.
+
+Adding accounts needs the **Accounts User** or **Accounts Manager** role. If you do not see **Add Child**, check that you clicked a group, not a single account.
 
 ## Opening an account's ledger
 
-Click an account in the tree, then click **View Ledger**. This opens the **General Ledger** report for that account (see *General Ledger*).
+Click an account in the tree, then click **View Ledger**. This opens the **General Ledger** report for that account for the current fiscal year (see *General Ledger*).
 
 ## Renaming or disabling an account
 
-Open the account (click its name, then **Edit**). Use **Update Account Name / Number** to rename it. Tick **Disable** to stop using it. Accounts that already have entries cannot be deleted, only disabled.
+Click the account in the tree, then **Update Account Name / Number** to rename it. To stop using it, click **Edit** to open the account form, tick **Disable** and save. Accounts that already have entries cannot be deleted ("Account with existing transaction can not be deleted"), only disabled.
 
 ## Who should change the chart
 

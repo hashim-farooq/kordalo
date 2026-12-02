@@ -27,16 +27,19 @@ A green message "Payment recorded." appears and the supplier's balance goes down
 1. Click **Receive from Customer**, or click **Receive** on the customer's row in the **Suppliers & Customers** tab (with **Customers (Debtors)** selected).
 2. Check the **Customer** and **Date**.
 3. Type the **Amount** received.
-4. Choose **Received into**: the cash or bank account the money went into.
+4. Choose **Received into**: the cash or bank account the money went into. The company's default cash/bank account (from Setup) is filled in if set.
 5. Optionally type a **Note**.
 6. Click **Save**.
+
+A green message "Payment recorded." appears and the customer's balance goes down.
 
 ## How the payment is matched to bills and invoices
 
 Kordalo saves a normal **Payment Entry** and matches it to the party's open bills or invoices automatically, **oldest first**:
 
 - Example: a customer owes three invoices of Rs 10,000 (1 March), Rs 5,000 (5 March) and Rs 8,000 (9 March). They pay Rs 12,000. Kordalo clears the 1 March invoice fully and Rs 2,000 of the 5 March invoice. Rs 3,000 is still due on 5 March, and 9 March is untouched.
-- If the payment is more than all open bills or invoices, the extra stays on the party as an **advance**. It shows as **Advance** in the **Suppliers & Customers** tab and is used against the next bill or invoice when you match it.
+- If the payment is more than all open bills or invoices, the extra stays on the party as an **advance**. If nothing else is owed, the party shows **Advance** in the **Suppliers & Customers** tab. Later bills or invoices are not matched to this advance by themselves: they still show as unpaid on their own, but the party's balance on the **Suppliers & Customers** tab is correct. An accountant can match them with the **Payment Reconciliation** tool (type `Payment Reconciliation` in the search bar).
+- Opening balances entered in Trader Desk are not bills or invoices, so a payment against them is kept the same way. The party's balance is still correct.
 
 When you pay or receive at the same time as a Quick Purchase or Quick Sale (using **Paid now from** / **Received now into**), that payment is matched to that same bill or invoice first.
 
@@ -44,6 +47,14 @@ When you pay or receive at the same time as a Quick Purchase or Quick Sale (usin
 
 **Paid from** and **Received into** only list the company's **Cash** and **Bank** accounts. If you see "... is not a cash or bank account of ...", the account belongs to another company or is not a cash/bank account. Pick another, or ask your accountant to set the account type.
 
+## If the payment does not save
+
+- **"Enter an amount greater than zero."**: type the amount.
+- **"Choose the cash or bank account."**: pick an account in **Paid from** / **Received into**.
+
 ## Correcting a payment
 
-Open the supplier's or customer's **Ledger** from the **Suppliers & Customers** tab, find the Payment Entry, open it and click **Cancel**. Then record the payment again with the right amount.
+1. Open the **Suppliers & Customers** tab, set **From** and **To** so they include the payment date, and click **Ledger** on the party's row.
+2. In the General Ledger, find the line with **Voucher Type** Payment Entry and click its voucher number.
+3. On the Payment Entry, click **Cancel** and confirm.
+4. Record the payment again with the right amount.
