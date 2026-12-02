@@ -8,7 +8,7 @@ keywords: [chart of accounts, accounts, coa, ledger accounts, add account, bank 
 
 # Chart of Accounts
 
-**Where:** Kordalo → **Accounts** (in the column of icons on the left) → **Chart of Accounts**, or type `Chart of Accounts` in the search bar.
+**Where:** Kordalo → **Accounts** (in the column of icons on the left) → **Chart of Accounts**, or type `Account Tree` in the search bar.
 
 ## How the chart is organised
 

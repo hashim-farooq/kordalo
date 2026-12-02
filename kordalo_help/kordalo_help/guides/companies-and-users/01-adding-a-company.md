@@ -8,7 +8,7 @@ keywords: [new company, add company, second company, another business, client co
 
 # Adding a Company
 
-**Where:** Kordalo → **Setup** (or **Accounts** → **Setup**) → **Company** → **Add Company**, or type `Company List` in the search bar.
+**Where:** Kordalo → **Setup** (in the column of icons on the left) → **Company** → **Add Company**, or type `Company List` in the search bar. Also under **Accounts** → **Setup** → **Company**.
 
 ## Before you add a company
 

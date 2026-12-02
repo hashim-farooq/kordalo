@@ -7,7 +7,7 @@ keywords: [setup wizard, new site, first time, getting started, what is set up, 
 
 # What Is Ready When Your Site Is Created
 
-**Where:** This happens automatically when your Kordalo site is created. You can check each item from the search bar (for example type `Company List` or `Chart of Accounts`).
+**Where:** This happens automatically when your Kordalo site is created. You can check each item from the search bar (for example type `Company List` or `Account Tree`).
 
 ## Already set up for you
 
