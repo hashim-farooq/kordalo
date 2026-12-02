@@ -13,10 +13,14 @@ group() { echo "::group::$1"; }
 endgroup() { echo "::endgroup::"; }
 
 group "System packages"
-sudo apt-get update -qq
-sudo apt-get install -y -qq --no-install-recommends redis-server libcups2-dev mariadb-client libmariadb-dev pkg-config
-wget -q -O /tmp/wkhtmltox.deb https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-2/wkhtmltox_0.12.6.1-2.jammy_amd64.deb
-sudo apt-get install -y -qq /tmp/wkhtmltox.deb
+PKGS=(redis-server libcups2-dev mariadb-client libmariadb-dev pkg-config)
+# The runner image ships fresh package indices; only refresh them if an install fails.
+sudo apt-get install -y -qq --no-install-recommends "${PKGS[@]}" \
+  || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends "${PKGS[@]}"; }
+WKHTML=~/.cache/kordalo-ci/wkhtmltox_0.12.6.1-2.jammy_amd64.deb
+mkdir -p "$(dirname "$WKHTML")"
+[ -s "$WKHTML" ] || wget -q -O "$WKHTML" https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-2/wkhtmltox_0.12.6.1-2.jammy_amd64.deb
+sudo apt-get install -y -qq "$WKHTML"
 pip install -q frappe-bench
 endgroup
 

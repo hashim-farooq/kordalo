@@ -52,15 +52,39 @@ jobs:
           node-version: 24
       - run: yarn test:js
 
-  server-tests:
-    name: Server tests (${{ matrix.shard }}/4)
+  changes:
+    name: Detect changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    outputs:
+      engine: ${{ steps.diff.outputs.engine }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Does this change touch the engine?
+        # The full engine suite (4 x ~13 min of upstream tests) only runs when something other than
+        # trader_desk/, docs or the deploy kit changed. Pushes to main always run everything.
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "engine=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "$changed"
+          engine=$(echo "$changed" | grep -vE '^(trader_desk/|deploy/|.*\.md$|license\.txt$)' || true)
+          [ -n "$engine" ] && echo "engine=true" >> "$GITHUB_OUTPUT" || echo "engine=false" >> "$GITHUB_OUTPUT"
+
+  server-tests:
+    name: Engine tests (${{ matrix.shard }}/8)
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    services:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    services: &mariadb
       mariadb:
         image: mariadb:11.8
         env:
@@ -74,32 +98,82 @@ jobs:
       TZ: Asia/Kolkata
       NODE_ENV: production
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - &checkout
+        uses: actions/checkout@v6
+      - &python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - uses: actions/setup-node@v4
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Add test_site to hosts
+      - &cache
+        name: Cache package downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/uv
+            ~/.cache/pip
+            ~/.cache/yarn
+            ~/.cache/kordalo-ci
+          key: bench-${{ runner.os }}-${{ hashFiles('tools/rebrand/upstream.env', 'pyproject.toml', 'yarn.lock', 'trader_desk/pyproject.toml') }}
+          restore-keys: bench-${{ runner.os }}-
+      - &hosts
+        name: Add test_site to hosts
         run: echo "127.0.0.1 test_site" | sudo tee -a /etc/hosts
-      - name: Install bench, apps and test site
+      - &install
+        name: Install bench, apps and test site
         run: bash .github/helper/install.sh
-      - name: Bootstrap test data
+      - &bootstrap
+        name: Bootstrap test data
         working-directory: /home/runner/frappe-bench
         run: bench --site test_site run-tests --lightmode --module kordalo.tests.bootstrap_test_data
       - name: Run tests
         working-directory: /home/runner/frappe-bench
         run: >-
           bench --site test_site run-parallel-tests --lightmode --app kordalo
-          --total-builds 4 --build-number ${{ matrix.shard }}
-      - name: Run Trader Desk tests
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        working-directory: /home/runner/frappe-bench
-        run: bench --site test_site run-tests --lightmode --app trader_desk
-      - name: Bench log
+          --total-builds 8 --build-number ${{ matrix.shard }}
+      - &benchlog
+        name: Bench log
         if: always()
         run: tail -n 200 ~/frappe-bench/bench_start.log || true
+
+  trader-desk-tests:
+    name: Trader Desk tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services: *mariadb
+    env:
+      TZ: Asia/Kolkata
+      NODE_ENV: production
+    steps:
+      - *checkout
+      - *python
+      - *node
+      - *cache
+      - *hosts
+      - *install
+      - *bootstrap
+      - name: Run Trader Desk tests
+        working-directory: /home/runner/frappe-bench
+        run: bench --site test_site run-tests --lightmode --app trader_desk
+      - *benchlog
+
+  server-tests-gate:
+    # The one required status check for server tests: passes when every shard that had to run
+    # passed (or the engine suite was skipped because only Trader Desk / docs changed).
+    name: Server tests
+    needs: [changes, server-tests, trader-desk-tests]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: All required server tests passed
+        run: |
+          echo "changes=${{ needs.changes.result }} engine=${{ needs.server-tests.result }} trader_desk=${{ needs.trader-desk-tests.result }}"
+          [ "${{ needs.changes.result }}" = "success" ] || exit 1
+          [ "${{ needs.trader-desk-tests.result }}" = "success" ] || exit 1
+          case "${{ needs.server-tests.result }}" in success|skipped) ;; *) exit 1 ;; esac
 
   docker:
     name: Docker build & smoke test
@@ -122,7 +196,7 @@ jobs:
 
   publish:
     name: Publish image
-    needs: [lint, rebrand, js-tests, server-tests, docker]
+    needs: [lint, rebrand, js-tests, server-tests-gate, docker]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
