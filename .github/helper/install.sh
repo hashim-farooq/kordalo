@@ -42,6 +42,11 @@ group "Apps"
 bench get-app payments --branch "$PAYMENTS_REF"
 python "$REBRAND/rebrand.py" inplace apps/payments
 bench get-app kordalo "$GITHUB_WORKSPACE"
+rm -rf apps/kordalo/trader_desk
+cp -r "$GITHUB_WORKSPACE/trader_desk" apps/trader_desk
+if [ -n "$(tail -c1 sites/apps.txt)" ]; then echo >> sites/apps.txt; fi
+echo trader_desk >> sites/apps.txt
+uv pip install --quiet -e apps/trader_desk --python ./env/bin/python
 bench setup requirements --dev
 endgroup
 

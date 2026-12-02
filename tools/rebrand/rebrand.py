@@ -31,6 +31,7 @@ KEEP = {
 	"tools",
 	"deploy",
 	"docker",
+	"trader_desk",
 	"README.md",
 	"NOTICE.md",
 	".dockerignore",

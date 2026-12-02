@@ -1,0 +1,68 @@
+.trader-desk .td-tabs {
+	margin-bottom: var(--margin-md);
+	flex-wrap: wrap;
+}
+.trader-desk .td-tabs .nav-link {
+	cursor: pointer;
+}
+.trader-desk .td-kpis {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: var(--margin-sm);
+	margin-bottom: var(--margin-lg);
+}
+.trader-desk .td-kpi {
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+	padding: var(--padding-sm) var(--padding-md);
+	background: var(--card-bg);
+}
+.trader-desk .td-kpi .label {
+	color: var(--text-muted);
+	font-size: var(--text-sm);
+}
+.trader-desk .td-kpi .value {
+	font-size: var(--text-xl);
+	font-weight: 600;
+}
+.trader-desk .td-toolbar {
+	display: flex;
+	gap: var(--margin-sm);
+	flex-wrap: wrap;
+	align-items: center;
+	margin-bottom: var(--margin-md);
+}
+.trader-desk .td-table-wrap {
+	overflow-x: auto;
+}
+.trader-desk table.td-table {
+	width: 100%;
+	font-size: var(--text-sm);
+}
+.trader-desk table.td-table th,
+.trader-desk table.td-table td {
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--border-color);
+	white-space: nowrap;
+}
+.trader-desk table.td-table td.num,
+.trader-desk table.td-table th.num {
+	text-align: right;
+}
+.trader-desk table.td-table tfoot td {
+	font-weight: 600;
+}
+.trader-desk table.td-table input {
+	width: 110px;
+	text-align: right;
+}
+.trader-desk .td-section {
+	margin-top: var(--margin-lg);
+}
+.trader-desk .td-section h5 {
+	margin-bottom: var(--margin-sm);
+}
+.trader-desk .td-empty {
+	color: var(--text-muted);
+	padding: var(--padding-md) 0;
+}

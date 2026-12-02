@@ -28,7 +28,8 @@ else
     --mariadb-user-host-login-scope='%' \
     --admin-password "$ADMIN_PASSWORD" \
     --db-root-username root --db-root-password "$DB_ROOT_PASSWORD" \
-    --install-app kordalo
+    --install-app kordalo \
+    --install-app trader_desk
   bench --site "$PRIMARY_DOMAIN" set-config host_name "https://$PRIMARY_DOMAIN"
   bench --site "$PRIMARY_DOMAIN" enable-scheduler
 fi

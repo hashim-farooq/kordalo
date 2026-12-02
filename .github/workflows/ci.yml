@@ -93,6 +93,10 @@ jobs:
         run: >-
           bench --site test_site run-parallel-tests --lightmode --app kordalo
           --total-builds 4 --build-number ${{ matrix.shard }}
+      - name: Run Trader Desk tests
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        working-directory: /home/runner/frappe-bench
+        run: bench --site test_site run-tests --lightmode --app trader_desk
       - name: Bench log
         if: always()
         run: tail -n 200 ~/frappe-bench/bench_start.log || true

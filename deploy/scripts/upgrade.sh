@@ -20,6 +20,10 @@ docker compose up -d
 for s in $(list_sites); do
   echo "==> Migrating $s"
   bench --site "$s" migrate
+  if ! bench --site "$s" list-apps | grep -q "^trader_desk"; then
+    echo "==> Installing Trader Desk on $s"
+    bench --site "$s" install-app trader_desk
+  fi
 done
 docker compose restart
 echo "Upgraded to $NEW. Rollback (if needed): restore the pre-upgrade backup with $OLD."
