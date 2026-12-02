@@ -45,12 +45,17 @@ services:
         bench set-config -g redis_socketio "redis://$$REDIS_QUEUE";
         bench set-config -gp socketio_port $$SOCKETIO_PORT;
         bench set-config -gp workers '{"provision": {"timeout": 3600}}';
+        if [ -n "$$GROQ_API_KEY" ]; then bench set-config -g groq_api_key "$$GROQ_API_KEY"; fi;
+        if [ -n "$$OPENROUTER_API_KEY" ]; then bench set-config -g openrouter_api_key "$$OPENROUTER_API_KEY"; fi;
     environment:
       DB_HOST: db
       DB_PORT: "3306"
       REDIS_CACHE: redis-cache:6379
       REDIS_QUEUE: redis-queue:6379
       SOCKETIO_PORT: "9000"
+      # Optional keys for the Help assistant (kordalo_help); stored in common_site_config.json.
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     volumes:
       - sites:/home/frappe/frappe-bench/sites
 

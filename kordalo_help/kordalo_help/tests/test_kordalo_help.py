@@ -1,0 +1,478 @@
+import json
+import os
+import shutil
+import tempfile
+from unittest.mock import MagicMock, patch
+
+import frappe
+import requests
+from frappe.tests import IntegrationTestCase
+
+from kordalo_help import api, assistant, config, guides, search
+
+GROQ_KEY = "gsk_TEST_SECRET_groq_0123456789"
+OPENROUTER_KEY = "sk-or-TEST_SECRET_openrouter_9876543210"
+
+FIXTURES = {
+	"getting-started/01-welcome.md": """---
+title: Welcome to Kordalo
+summary: What the Help page is: guides, search and the assistant.
+app: kordalo_help        # always installed in these tests
+keywords: [start, begin]
+---
+# Welcome to Kordalo
+
+**Where:** Apps → Help
+
+Kordalo keeps your business records in one place.
+
+## Open the Help page
+
+1. Click **Help** on the apps screen.
+2. Pick a guide on the left.
+
+## Search the guides
+
+Type a few words in **Search the guides**.
+
+```
+## not a heading inside a code fence
+```
+
+### Search tips
+
+Use short words.
+""",
+	"selling/02-quotation.md": """---
+title: Make a Quotation
+summary: Send a price offer to a customer.
+app: kordalo_help
+roles_any:
+  - Sales User
+  - Sales Manager
+keywords: [offer, price quote]
+---
+# Make a Quotation
+
+**Where:** Selling → Quotation → + Add Quotation
+
+## Create a quotation
+
+1. Go to **Selling → Quotation**.
+2. Click **+ Add Quotation** and pick the **Customer**.
+3. Add items and click **Save**.
+
+## Send the quotation to the customer
+
+Click **Email** to send the quotation to the customer.
+
+## Create a quotation
+
+A second section with a repeated heading.
+<script>alert("x")</script>
+""",
+	"trader-desk/01-quick-sale.md": """---
+title: Quick Sale
+summary: Sell: fast, from one screen
+app: kordalo_help
+roles_any: [Accounts User]
+keywords: [sell, walk-in, bechna]
+---
+## Record a quick sale
+
+Open **Trader Desk** and click **Quick Sale**. Enter the amount received.
+""",
+	"other/01-hidden-app.md": """---
+title: Hidden App Guide
+app: kordalo_help_missing_app
+---
+## Secret quotation tips
+
+This guide belongs to an app that is not installed.
+""",
+	"FORMAT.md": "# not a guide",
+	"selling/README.md": "# not a guide either",
+}
+
+AI_SETTINGS = {
+	"help_ai_enabled": 1,
+	"help_ai_providers": "groq,openrouter",
+	"help_ai_daily_limit": 50,
+	"groq_api_key": GROQ_KEY,
+	"openrouter_api_key": OPENROUTER_KEY,
+}
+
+ENV_KEYS = [
+	"HELP_AI_ENABLED",
+	"HELP_AI_PROVIDERS",
+	"HELP_AI_DAILY_LIMIT",
+	"HELP_AI_CACHE_TTL",
+	"GROQ_API_KEY",
+	"GROQ_MODEL",
+	"OPENROUTER_API_KEY",
+	"OPENROUTER_MODEL",
+]
+
+CONF_KEYS = [key.lower() for key in ENV_KEYS]
+
+
+def provider_response(content: str = "1. Click **Help**.\n\nSource: Welcome to Kordalo", status: int = 200):
+	response = MagicMock()
+	response.status_code = status
+	response.json.return_value = {"choices": [{"message": {"content": content}}]}
+	return response
+
+
+class TestKordaloHelp(IntegrationTestCase):
+	def setUp(self):
+		self.guides_dir = tempfile.mkdtemp(prefix="kordalo_help_guides_")
+		for rel, contents in FIXTURES.items():
+			full = os.path.join(self.guides_dir, rel)
+			os.makedirs(os.path.dirname(full), exist_ok=True)
+			with open(full, "w", encoding="utf-8") as handle:
+				handle.write(contents)
+
+		self.patchers = [
+			patch.object(guides, "get_guides_path", return_value=self.guides_dir),
+			patch.dict(os.environ, {}, clear=False),
+		]
+		for patcher in self.patchers:
+			patcher.start()
+		for key in ENV_KEYS:
+			os.environ.pop(key, None)
+		self.saved_conf = {key: frappe.conf.get(key) for key in CONF_KEYS}
+		for key in CONF_KEYS:
+			frappe.conf.pop(key, None)
+
+		guides.clear_cache()
+		frappe.set_user("Administrator")
+		self.reset_counters()
+
+	def tearDown(self):
+		for key, value in self.saved_conf.items():
+			frappe.conf.pop(key, None)
+			if value is not None:
+				frappe.conf[key] = value
+		for patcher in reversed(self.patchers):
+			patcher.stop()
+		guides.clear_cache()
+		frappe.set_user("Administrator")
+		shutil.rmtree(self.guides_dir, ignore_errors=True)
+
+	def reset_counters(self):
+		for user in ("Administrator", "kh_limited@example.com"):
+			frappe.cache.delete(assistant._count_key(user))
+		frappe.cache.delete_keys(assistant.ANSWER_PREFIX)
+		if hasattr(frappe.local, "cache"):
+			frappe.local.cache.clear()
+
+	def enable_ai(self, **overrides):
+		frappe.conf.update({**AI_SETTINGS, **overrides})
+
+	# ------------------------------------------------------------ parsing
+
+	def test_front_matter_parsing(self):
+		meta, body = guides.parse_front_matter(FIXTURES["selling/02-quotation.md"])
+		self.assertEqual(meta["title"], "Make a Quotation")
+		self.assertEqual(meta["roles_any"], ["Sales User", "Sales Manager"])
+		self.assertTrue(body.startswith("# Make a Quotation"))
+
+		# Loose YAML ("Sell: fast") falls back to the line parser; inline comments are dropped.
+		loose = guides.parse_simple_yaml(
+			"title: Quick Sale  # comment\nsummary: Sell: fast\nroles_any: [A, 'B C']\nkeywords:\n  - x\n  - y"
+		)
+		self.assertEqual(loose["title"], "Quick Sale")
+		self.assertEqual(loose["summary"], "Sell: fast")
+		self.assertEqual(loose["roles_any"], ["A", "B C"])
+		self.assertEqual(loose["keywords"], ["x", "y"])
+
+		guide = guides.parse_guide("trader-desk/01-quick-sale.md", FIXTURES["trader-desk/01-quick-sale.md"])
+		self.assertEqual(guide.summary, "Sell: fast, from one screen")
+		self.assertEqual(guide.path, "trader-desk/quick-sale")
+		self.assertEqual(guide.order, 1)
+		self.assertEqual(guide.roles_any, ["Accounts User"])
+
+		no_meta = guides.parse_guide("selling/05-x.md", "# Plain Title\n\nBody text.\n")
+		self.assertEqual(no_meta.title, "Plain Title")
+		self.assertEqual(no_meta.app, "")
+
+	def test_sections_and_anchors(self):
+		guide = guides.parse_guide("getting-started/01-welcome.md", FIXTURES["getting-started/01-welcome.md"])
+		self.assertEqual(guide.where, "Apps → Help")
+		headings = [s.heading for s in guide.sections]
+		self.assertEqual(headings, ["Welcome to Kordalo", "Open the Help page", "Search the guides"])
+		self.assertTrue(guide.sections[0].is_intro)
+		self.assertIn("Where:", guide.sections[0].content)
+		self.assertNotIn("# Welcome", guide.sections[0].content)
+		# "###" and fenced "##" stay inside their "##" section.
+		self.assertIn("### Search tips", guide.sections[2].content)
+		self.assertIn("not a heading", guide.sections[2].content)
+
+		quotation = guides.parse_guide("selling/02-quotation.md", FIXTURES["selling/02-quotation.md"])
+		anchors = [s.anchor for s in quotation.sections if not s.is_intro]
+		self.assertEqual(
+			anchors, ["create-a-quotation", "send-the-quotation-to-the-customer", "create-a-quotation-2"]
+		)
+
+	def test_index_skips_non_guides_and_orders_by_area(self):
+		index = guides.get_index()
+		paths = [g.path for g in index.guides]
+		self.assertEqual(
+			paths,
+			["getting-started/welcome", "trader-desk/quick-sale", "selling/quotation", "other/hidden-app"],
+		)
+		self.assertIs(guides.get_index(), index)
+
+		# Changing a file rebuilds the index.
+		path = os.path.join(self.guides_dir, "selling/02-quotation.md")
+		with open(path, "a", encoding="utf-8") as handle:
+			handle.write("\n## Brand new section\n\nNew text.\n")
+		os.utime(path, None)
+		rebuilt = guides.get_index()
+		self.assertIsNot(rebuilt, index)
+		self.assertIn("Brand new section", [s.heading for s in rebuilt.by_path["selling/quotation"].sections])
+
+	# ------------------------------------------------------------ search
+
+	def test_tokenizer(self):
+		self.assertEqual(
+			search.tokenize("The Invoices are boxes and categories, a b"), ["invoice", "box", "category"]
+		)
+		self.assertEqual(search.tokenize("How do I"), [])
+		self.assertEqual(search.tokenize("status bus"), ["status", "bus"])
+
+	def test_search_ranking(self):
+		results = api.search("send quotation to customer")
+		self.assertTrue(results)
+		self.assertEqual(results[0]["path"], "selling/quotation")
+		self.assertEqual(results[0]["anchor"], "send-the-quotation-to-the-customer")
+		scores = [r["score"] for r in results]
+		self.assertEqual(scores, sorted(scores, reverse=True))
+
+		keyword = api.search("bechna")
+		self.assertEqual(keyword[0]["path"], "trader-desk/quick-sale")
+
+		self.assertEqual(api.search("x"), [])
+		self.assertEqual(api.search("how do I the"), [])
+
+	# ------------------------------------------------------------ visibility
+
+	def test_app_and_role_filtering(self):
+		index = guides.get_index()
+		hidden = index.by_path["other/hidden-app"]
+		quotation = index.by_path["selling/quotation"]
+		welcome = index.by_path["getting-started/welcome"]
+		apps = guides.installed_apps()
+
+		self.assertFalse(guides.is_visible(hidden, apps, {"System Manager"}))
+		self.assertTrue(guides.is_visible(quotation, apps, {"System Manager"}))
+		self.assertTrue(guides.is_visible(quotation, apps, {"Sales Manager"}))
+		self.assertFalse(guides.is_visible(quotation, apps, {"Accounts User"}))
+		self.assertTrue(guides.is_visible(welcome, apps, set()))
+
+		admin_paths = [g["path"] for group in api.list_guides() for g in group["guides"]]
+		self.assertNotIn("other/hidden-app", admin_paths)
+		self.assertIn("selling/quotation", admin_paths)
+		self.assertEqual(api.list_guides()[0]["label"], "Getting Started")
+
+		with patch.object(guides, "user_roles", return_value={"Accounts User", "Desk User"}):
+			paths = [g["path"] for group in api.list_guides() for g in group["guides"]]
+			self.assertEqual(paths, ["getting-started/welcome", "trader-desk/quick-sale"])
+			self.assertNotIn("selling/quotation", [r["path"] for r in api.search("quotation customer")])
+			with self.assertRaises(frappe.DoesNotExistError):
+				api.get_guide("selling/quotation")
+
+	def test_guest_is_rejected(self):
+		frappe.set_user("Guest")
+		for call in (api.list_guides, api.status, lambda: api.search("quotation")):
+			with self.assertRaises(frappe.PermissionError):
+				call()
+
+	# ------------------------------------------------------------ get_guide
+
+	def test_get_guide_renders_sanitized_html(self):
+		guide = api.get_guide("selling/quotation")
+		self.assertEqual(guide["title"], "Make a Quotation")
+		self.assertEqual(guide["where"], "Selling → Quotation → + Add Quotation")
+		self.assertIn('id="send-the-quotation-to-the-customer"', guide["html"])
+		self.assertIn('id="create-a-quotation-2"', guide["html"])
+		self.assertNotIn("<script", guide["html"])
+		self.assertNotIn("<h1", guide["html"])
+		# The file path (with order prefix and extension) is accepted as an alias.
+		self.assertEqual(api.get_guide("selling/02-quotation.md")["path"], "selling/quotation")
+		self.assertEqual(api.get_guide("/Selling/Quotation/")["path"], "selling/quotation")
+
+	def test_path_traversal_rejected(self):
+		for bad in (
+			"../hooks",
+			"../../kordalo_help/hooks.py",
+			"selling/../../../etc/passwd",
+			"/etc/passwd",
+			"selling/..",
+			"..\\..\\hooks",
+			"selling/quotation/../../x",
+			"FORMAT",
+			"selling/README",
+			"",
+			None,
+		):
+			with self.assertRaises(frappe.DoesNotExistError, msg=repr(bad)):
+				api.get_guide(bad)
+
+	# ------------------------------------------------------------ assistant
+
+	def test_unavailable_without_key(self):
+		self.assertFalse(assistant.is_enabled())
+		self.assertFalse(api.status()["enabled"])
+		with patch("kordalo_help.assistant.requests.post") as post:
+			result = api.ask("How do I make a quotation?")
+		post.assert_not_called()
+		self.assertEqual(result["error"], "unavailable")
+		self.assertTrue(result["message"])
+
+		self.enable_ai(help_ai_enabled="0")
+		self.assertFalse(assistant.is_enabled())
+
+	def test_settings_from_environment(self):
+		os.environ["GROQ_API_KEY"] = GROQ_KEY
+		os.environ["HELP_AI_PROVIDERS"] = "openrouter, groq"
+		os.environ["HELP_AI_DAILY_LIMIT"] = "7"
+		self.assertTrue(assistant.is_enabled())
+		self.assertEqual([p.name for p in config.configured_providers()], ["groq"])
+		self.assertEqual(config.provider_names(), ["openrouter", "groq"])
+		self.assertEqual(config.daily_limit(), 7)
+		self.assertNotIn(GROQ_KEY, repr(config.configured_providers()))
+		# Site config wins over the environment.
+		frappe.conf["help_ai_daily_limit"] = 3
+		self.assertEqual(config.daily_limit(), 3)
+
+	def test_answer_with_citations(self):
+		self.enable_ai()
+		with patch("kordalo_help.assistant.requests.post", return_value=provider_response()) as post:
+			result = api.ask("How do I send a quotation to the customer?")
+		self.assertIsNone(result["error"])
+		self.assertTrue(result["covered"])
+		self.assertEqual(result["provider"], "groq")
+		self.assertIn("<ol>", result["answer_html"])
+		self.assertEqual(result["sources"][0]["path"], "selling/quotation")
+		self.assertEqual(result["sources"][0]["title"], "Make a Quotation")
+		self.assertEqual(result["remaining"], 49)
+
+		args, kwargs = post.call_args
+		self.assertEqual(args[0], "https://api.groq.com/openai/v1/chat/completions")
+		self.assertEqual(kwargs["headers"]["Authorization"], f"Bearer {GROQ_KEY}")
+		messages = kwargs["json"]["messages"]
+		self.assertEqual(messages[0]["role"], "system")
+		self.assertIn("Kordalo", messages[0]["content"])
+		self.assertIn('guide="Make a Quotation"', messages[-1]["content"])
+		self.assertIn('where="Selling → Quotation → + Add Quotation"', messages[-1]["content"])
+		self.assertNotIn("Administrator", json.dumps(kwargs["json"]))
+
+	def test_not_covered_does_not_call_provider(self):
+		self.enable_ai()
+		with patch("kordalo_help.assistant.requests.post") as post:
+			result = api.ask("zebra giraffe unicorn")
+		post.assert_not_called()
+		self.assertFalse(result["covered"])
+		self.assertEqual(result["sources"], [])
+		self.assertEqual(result["remaining"], 50)
+
+		empty = api.ask("   ")
+		self.assertFalse(empty["covered"])
+
+	def test_provider_fallback(self):
+		self.enable_ai()
+		calls = []
+
+		def fake_post(url, **kwargs):
+			calls.append(url)
+			if "groq" in url:
+				raise requests.ConnectionError(f"failed with {GROQ_KEY}")
+			return provider_response("From OpenRouter.\n\nSource: Make a Quotation")
+
+		with patch("kordalo_help.assistant.requests.post", side_effect=fake_post):
+			result = api.ask("create a quotation")
+		self.assertEqual(result["provider"], "openrouter")
+		self.assertEqual(
+			calls,
+			[
+				"https://api.groq.com/openai/v1/chat/completions",
+				"https://openrouter.ai/api/v1/chat/completions",
+			],
+		)
+
+		# HTTP errors and empty answers also fall through; when every provider fails the assistant is unavailable.
+		responses = [provider_response(status=429), provider_response(content="  ")]
+		with patch("kordalo_help.assistant.requests.post", side_effect=responses):
+			failed = api.ask("send quotation email")
+		self.assertEqual(failed["error"], "unavailable")
+		self.assertTrue(failed["enabled"])
+
+	def test_keys_never_leak(self):
+		self.enable_ai()
+		logger = MagicMock()
+
+		def fake_post(url, **kwargs):
+			if "groq" in url:
+				raise ValueError(f"bad header Authorization: Bearer {GROQ_KEY}")
+			return provider_response(status=401)
+
+		with (
+			patch("kordalo_help.assistant.requests.post", side_effect=fake_post),
+			patch("kordalo_help.assistant.frappe.logger", return_value=logger),
+		):
+			result = api.ask("create a quotation for a customer")
+			with self.assertRaises(assistant.ProviderError) as raised:
+				assistant.chat_completion(config.configured_providers()[0], [])
+
+		self.assertEqual(result["error"], "unavailable")
+		dumped = json.dumps(result) + str(raised.exception) + repr(logger.mock_calls)
+		self.assertEqual(logger.warning.call_count, 2)
+		for key in (GROQ_KEY, OPENROUTER_KEY):
+			self.assertNotIn(key, dumped)
+			self.assertNotIn(key, json.dumps(api.status()))
+			self.assertNotIn(key, repr(config.configured_providers()))
+
+	def test_daily_limit(self):
+		self.enable_ai(help_ai_daily_limit=2)
+		with patch("kordalo_help.assistant.requests.post", return_value=provider_response()) as post:
+			first = api.ask("create a quotation")
+			second = api.ask("send quotation email")
+			third = api.ask("open the help page")
+		self.assertEqual(first["remaining"], 1)
+		self.assertEqual(second["remaining"], 0)
+		self.assertEqual(third["error"], "rate_limited")
+		self.assertEqual(third["remaining"], 0)
+		self.assertTrue(third["enabled"])
+		self.assertEqual(post.call_count, 2)
+		self.assertEqual(api.status()["remaining"], 0)
+
+	def test_answer_cache(self):
+		self.enable_ai()
+		with patch("kordalo_help.assistant.requests.post", return_value=provider_response()) as post:
+			first = api.ask("How do I create a quotation?")
+			second = api.ask("how do i   CREATE a quotation?")
+			history = [
+				{"role": "user", "content": "How do I create a quotation?"},
+				{"role": "assistant", "content": "Go to Selling."},
+				{"role": "system", "content": "ignored"},
+			]
+			third = api.ask("How do I create a quotation?", json.dumps(history))
+		self.assertFalse(first["cached"])
+		self.assertTrue(second["cached"])
+		self.assertEqual(second["answer"], first["answer"])
+		self.assertEqual(second["sources"], first["sources"])
+		self.assertFalse(third["cached"])
+		self.assertEqual(post.call_count, 2)
+		# Cached answers do not use up the daily allowance.
+		self.assertEqual(third["remaining"], 48)
+		sent = post.call_args.kwargs["json"]["messages"]
+		self.assertEqual([m["role"] for m in sent], ["system", "user", "assistant", "user"])
+
+	def test_question_and_history_limits(self):
+		self.assertEqual(len(assistant.normalize_question("a" * 5000)), config.MAX_QUESTION_CHARS)
+		history = [{"role": "user", "content": f"q{i}"} for i in range(20)]
+		self.assertEqual(len(assistant.normalize_history(history)), config.HISTORY_MESSAGES)
+		self.assertEqual(assistant.normalize_history("not json"), [])
+		long = assistant.normalize_history([{"role": "assistant", "content": "x" * 5000}])
+		self.assertLessEqual(len(long[0]["content"]), config.MAX_HISTORY_MESSAGE_CHARS + 1)

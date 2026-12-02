@@ -26,6 +26,10 @@ for s in $(list_sites); do
     echo "==> Installing Trader Desk on $s"
     bench --site "$s" install-app trader_desk
   fi
+  if ! bench --site "$s" list-apps | grep -q "^kordalo_help"; then
+    echo "==> Installing Help on $s"
+    bench --site "$s" install-app kordalo_help
+  fi
 done
 create_admin_site
 docker compose restart

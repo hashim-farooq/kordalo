@@ -33,7 +33,7 @@ docker compose up -d --quiet-pull $(docker compose config --services | grep -vx 
 docker compose exec -T backend wait-for-it -t 180 db:3306
 docker compose exec -T backend bench new-site "$SITE" \
   --mariadb-user-host-login-scope='%' --admin-password ci-admin-password \
-  --db-root-username root --db-root-password ci-root-password --install-app kordalo --install-app trader_desk
+  --db-root-username root --db-root-password ci-root-password --install-app kordalo --install-app trader_desk --install-app kordalo_help
 
 fetch() { docker run --rm --network kordalo_default curlimages/curl:8.10.1 -fsS -H "Host: $SITE" "$@"; }
 fail() { echo "SMOKE TEST FAILED: $*" >&2; exit 1; }
@@ -45,6 +45,7 @@ if grep -qi "erpnext" <<<"$login"; then fail "login page still mentions the old 
 echo "--> logo";      fetch -o /dev/null http://frontend:8080/assets/kordalo/images/kordalo-logo.svg || fail "logo asset missing"
 echo "--> apps";      docker compose exec -T backend bench --site "$SITE" list-apps | grep -q kordalo || fail "kordalo not installed"
 docker compose exec -T backend bench --site "$SITE" list-apps | grep -q trader_desk || fail "trader_desk not installed"
+docker compose exec -T backend bench --site "$SITE" list-apps | grep -q kordalo_help || fail "kordalo_help not installed"
 echo "--> login API"
 fetch -X POST -H "Content-Type: application/json" \
   -d '{"usr":"Administrator","pwd":"ci-admin-password"}' http://frontend:8080/api/method/login | grep -q "Logged In" || fail "login"
@@ -82,6 +83,7 @@ cfetch http://frontend:8080/api/method/ping | grep -q pong || fail "client site 
 cfetch -X POST -H "Content-Type: application/json" -d '{"usr":"owner@example.com","pwd":"owner-password-1"}' \
   http://frontend:8080/api/method/login | grep -q "Logged In" || fail "owner cannot log in to the client site"
 docker compose exec -T backend bench --site "$CLIENT" list-apps | grep -q trader_desk || fail "trader_desk not on client site"
+docker compose exec -T backend bench --site "$CLIENT" list-apps | grep -q kordalo_help || fail "kordalo_help not on client site"
 echo "--> on-demand TLS check (through the admin alias, as Caddy calls it)"
 ask() { docker run --rm --network kordalo_default curlimages/curl:8.10.1 -s -o /dev/null -w '%{http_code}' \
   "http://$ADMIN:8080/api/method/kordalo_control.api.tls_allowed?domain=$1"; }

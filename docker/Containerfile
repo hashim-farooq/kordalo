@@ -21,12 +21,14 @@ RUN set -eux; \
     ./env/bin/python apps/kordalo/tools/rebrand/patch_frappe.py apps/frappe; \
     mv apps/kordalo/trader_desk apps/trader_desk; \
     mv apps/kordalo/kordalo_control apps/kordalo_control; \
-    uv pip install --python ./env/bin/python -e apps/kordalo -e apps/trader_desk -e apps/kordalo_control; \
-    printf 'frappe\nkordalo\ntrader_desk\nkordalo_control\n' > sites/apps.txt; \
+    mv apps/kordalo/kordalo_help apps/kordalo_help; \
+    uv pip install --python ./env/bin/python -e apps/kordalo -e apps/trader_desk -e apps/kordalo_control -e apps/kordalo_help; \
+    printf 'frappe\nkordalo\ntrader_desk\nkordalo_control\nkordalo_help\n' > sites/apps.txt; \
     (cd apps/kordalo && yarn install --frozen-lockfile); \
     bench build --app kordalo; \
     bench build --app trader_desk; \
     bench build --app kordalo_control; \
+    bench build --app kordalo_help; \
     rm -rf apps/kordalo/node_modules apps/kordalo/banking/node_modules apps/kordalo/tools; \
     echo "{}" > sites/common_site_config.json; \
     find apps -mindepth 2 -maxdepth 2 -name .git -exec rm -rf {} +; \

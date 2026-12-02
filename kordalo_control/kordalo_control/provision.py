@@ -113,7 +113,7 @@ def _create(doc, progress: Progress) -> None:
 				"'provisioner' service; check that it is running."
 			)
 		admin_password = frappe.generate_hash(length=32)
-		apps = ["--install-app", "kordalo"] + (["--install-app", "trader_desk"] if doc.trader_desk else [])
+		apps = ["--install-app", "kordalo", "--install-app", "kordalo_help"] + (["--install-app", "trader_desk"] if doc.trader_desk else [])
 		progress.step("Creating the database and installing Kordalo (a few minutes)")
 		bench.run(
 			[

@@ -46,12 +46,13 @@ group "Apps"
 bench get-app payments --branch "$PAYMENTS_REF"
 python "$REBRAND/rebrand.py" inplace apps/payments
 bench get-app kordalo "$GITHUB_WORKSPACE"
-rm -rf apps/kordalo/trader_desk apps/kordalo/kordalo_control
+rm -rf apps/kordalo/trader_desk apps/kordalo/kordalo_control apps/kordalo/kordalo_help
 cp -r "$GITHUB_WORKSPACE/trader_desk" apps/trader_desk
 cp -r "$GITHUB_WORKSPACE/kordalo_control" apps/kordalo_control
+cp -r "$GITHUB_WORKSPACE/kordalo_help" apps/kordalo_help
 if [ -n "$(tail -c1 sites/apps.txt)" ]; then echo >> sites/apps.txt; fi
-printf 'trader_desk\nkordalo_control\n' >> sites/apps.txt
-uv pip install --quiet -e apps/trader_desk -e apps/kordalo_control --python ./env/bin/python
+printf 'trader_desk\nkordalo_control\nkordalo_help\n' >> sites/apps.txt
+uv pip install --quiet -e apps/trader_desk -e apps/kordalo_control -e apps/kordalo_help --python ./env/bin/python
 bench setup requirements --dev
 endgroup
 
