@@ -13,7 +13,8 @@ bench new-site "$DOMAIN" \
   --mariadb-user-host-login-scope='%' \
   --admin-password "$PASS" \
   --db-root-username root --db-root-password "$DB_ROOT_PASSWORD" \
-  --install-app kordalo
+  --install-app kordalo \
+  --install-app trader_desk
 bench --site "$DOMAIN" set-config host_name "https://$DOMAIN"
 bench --site "$DOMAIN" enable-scheduler
 

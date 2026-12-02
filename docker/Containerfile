@@ -19,10 +19,12 @@ WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:frappe . apps/kordalo
 RUN set -eux; \
     ./env/bin/python apps/kordalo/tools/rebrand/patch_frappe.py apps/frappe; \
-    uv pip install --python ./env/bin/python -e apps/kordalo; \
-    printf 'frappe\nkordalo\n' > sites/apps.txt; \
+    mv apps/kordalo/trader_desk apps/trader_desk; \
+    uv pip install --python ./env/bin/python -e apps/kordalo -e apps/trader_desk; \
+    printf 'frappe\nkordalo\ntrader_desk\n' > sites/apps.txt; \
     (cd apps/kordalo && yarn install --frozen-lockfile); \
     bench build --app kordalo; \
+    bench build --app trader_desk; \
     rm -rf apps/kordalo/node_modules apps/kordalo/banking/node_modules apps/kordalo/tools; \
     echo "{}" > sites/common_site_config.json; \
     find apps -mindepth 2 -maxdepth 2 -name .git -exec rm -rf {} +; \

@@ -1,0 +1,348 @@
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, flt, getdate, today
+
+from trader_desk import journal, ledger, opening_stock, reports, trade
+from trader_desk.payments import make_payment
+
+COMPANY = "_TD Trader Co"
+
+
+def ensure_company() -> str:
+	if not frappe.db.exists("Company", COMPANY):
+		frappe.get_doc(
+			{
+				"doctype": "Company",
+				"company_name": COMPANY,
+				"abbr": "TDT",
+				"default_currency": "INR",
+				"country": "India",
+				"create_chart_of_accounts_based_on": "Standard Template",
+				"chart_of_accounts": "Standard",
+				"enable_perpetual_inventory": 1,
+			}
+		).insert()
+	year = getdate(today()).year
+	if not frappe.db.exists("Fiscal Year", {"year_start_date": f"{year}-01-01"}):
+		frappe.get_doc(
+			{
+				"doctype": "Fiscal Year",
+				"year": str(year),
+				"year_start_date": f"{year}-01-01",
+				"year_end_date": f"{year}-12-31",
+			}
+		).insert()
+	return COMPANY
+
+
+def leaf(doctype: str) -> str:
+	return frappe.db.get_value(doctype, {"is_group": 0}, "name", order_by="lft asc")
+
+
+def make_item(label: str) -> str:
+	code = f"_TD {label} {frappe.generate_hash(length=6)}"
+	frappe.get_doc(
+		{
+			"doctype": "Item",
+			"item_code": code,
+			"item_name": code,
+			"item_group": leaf("Item Group"),
+			"stock_uom": "Nos",
+			"is_stock_item": 1,
+			"valuation_method": "Moving Average",
+		}
+	).insert()
+	return code
+
+
+def make_supplier(label: str) -> str:
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Supplier",
+				"supplier_name": f"_TD {label} {frappe.generate_hash(length=6)}",
+				"supplier_group": leaf("Supplier Group"),
+			}
+		)
+		.insert()
+		.name
+	)
+
+
+def make_customer(label: str) -> str:
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": f"_TD {label} {frappe.generate_hash(length=6)}",
+				"customer_group": leaf("Customer Group"),
+				"territory": leaf("Territory"),
+			}
+		)
+		.insert()
+		.name
+	)
+
+
+def make_employee(label: str) -> str:
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Employee",
+				"first_name": f"_TD {label} {frappe.generate_hash(length=6)}",
+				"gender": frappe.db.get_value("Gender", {}, "name") or "Male",
+				"date_of_birth": "1990-01-01",
+				"date_of_joining": "2020-01-01",
+				"company": COMPANY,
+				"status": "Active",
+			}
+		)
+		.insert()
+		.name
+	)
+
+
+class TraderDeskTestCase(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		ensure_company()
+		cls.cash = frappe.db.get_value("Account", {"company": COMPANY, "account_type": "Cash", "is_group": 0})
+
+	def set_ownership(self, enabled: bool):
+		settings = frappe.get_doc("Trader Desk Settings")
+		settings.company = COMPANY
+		settings.supplier_ownership = 1 if enabled else 0
+		settings.default_warehouse = None
+		settings.save()
+		frappe.clear_document_cache("Trader Desk Settings", "Trader Desk Settings")
+
+	def setUp(self):
+		super().setUp()
+		self.set_ownership(False)
+
+	def bin_qty(self, item, warehouse):
+		return flt(frappe.db.get_value("Bin", {"item_code": item, "warehouse": warehouse}, "actual_qty"))
+
+
+class TestQuickTrade(TraderDeskTestCase):
+	def test_purchase_paid_now_receives_stock_and_settles_bill(self):
+		item, supplier = make_item("Rice"), make_supplier("Mill")
+		result = trade.quick_purchase(
+			COMPANY, supplier, [{"item_code": item, "qty": 10, "rate": 50}], today(), True, self.cash
+		)
+		bill = frappe.get_doc("Purchase Invoice", result["name"])
+		self.assertEqual(bill.docstatus, 1)
+		self.assertEqual(bill.update_stock, 1)
+		self.assertEqual(flt(bill.outstanding_amount), 0)
+		self.assertTrue(result["payment"])
+		self.assertEqual(self.bin_qty(item, ledger.default_warehouse(COMPANY)), 10)
+
+	def test_purchase_without_bill_makes_receipt(self):
+		item, supplier = make_item("Rice"), make_supplier("Mill")
+		result = trade.quick_purchase(
+			COMPANY, supplier, [{"item_code": item, "qty": 4, "rate": 25}], today(), False
+		)
+		self.assertEqual(result["doctype"], "Purchase Receipt")
+		self.assertEqual(self.bin_qty(item, ledger.default_warehouse(COMPANY)), 4)
+
+	def test_sale_by_amount_with_discount_and_credit(self):
+		item, supplier, customer = make_item("Sugar"), make_supplier("Mill"), make_customer("Shop")
+		trade.quick_purchase(COMPANY, supplier, [{"item_code": item, "qty": 20, "rate": 80}], today())
+		result = trade.quick_sale(
+			COMPANY,
+			customer,
+			[{"item_code": item, "rate": 100, "amount": 500, "discount_amount": 50}],
+			today(),
+		)
+		invoice = frappe.get_doc("Sales Invoice", result["name"])
+		self.assertEqual(flt(invoice.items[0].qty), 5)
+		self.assertEqual(flt(invoice.net_total), 450)
+		self.assertEqual(flt(invoice.outstanding_amount), flt(invoice.rounded_total or invoice.grand_total))
+		self.assertEqual(self.bin_qty(item, ledger.default_warehouse(COMPANY)), 15)
+
+	def test_sale_rejects_more_than_stock(self):
+		item, supplier, customer = make_item("Oil"), make_supplier("Mill"), make_customer("Shop")
+		trade.quick_purchase(COMPANY, supplier, [{"item_code": item, "qty": 2, "rate": 10}], today())
+		with self.assertRaises(frappe.ValidationError):
+			trade.quick_sale(COMPANY, customer, [{"item_code": item, "qty": 3, "rate": 20}], today())
+
+	def test_supplier_ownership_keeps_stock_apart_and_sells_oldest_first(self):
+		self.set_ownership(True)
+		item, customer = make_item("Wheat"), make_customer("Shop")
+		first, second = make_supplier("First"), make_supplier("Second")
+		trade.quick_purchase(COMPANY, first, [{"item_code": item, "qty": 5, "rate": 100}], today())
+		trade.quick_purchase(COMPANY, second, [{"item_code": item, "qty": 5, "rate": 120}], today())
+
+		first_wh = ledger.supplier_warehouse(COMPANY, first)
+		second_wh = ledger.supplier_warehouse(COMPANY, second)
+		self.assertNotEqual(first_wh, second_wh)
+		self.assertEqual(frappe.db.get_value("Warehouse", first_wh, "trader_supplier"), first)
+
+		result = trade.quick_sale(COMPANY, customer, [{"item_code": item, "qty": 7, "rate": 150}], today())
+		invoice = frappe.get_doc("Sales Invoice", result["name"])
+		split = {row.warehouse: flt(row.qty) for row in invoice.items}
+		self.assertEqual(split, {first_wh: 5, second_wh: 2})
+
+		trade.quick_sale(
+			COMPANY, customer, [{"item_code": item, "qty": 1, "rate": 150, "supplier": second}], today()
+		)
+		self.assertEqual(self.bin_qty(item, second_wh), 2)
+
+		with self.assertRaises(frappe.ValidationError):
+			trade.quick_sale(
+				COMPANY, customer, [{"item_code": item, "qty": 1, "rate": 150, "supplier": first}], today()
+			)
+
+		rows = reports.stock_profit(COMPANY, today(), today(), "supplier_item")
+		by_supplier = {r["supplier"]: r for r in rows if r["item_code"] == item}
+		self.assertEqual(by_supplier[first]["sold_qty"], 5)
+		self.assertEqual(by_supplier[first]["cogs"], 500)
+		self.assertEqual(by_supplier[first]["sales"], 750)
+		self.assertEqual(by_supplier[first]["profit"], 250)
+		self.assertEqual(by_supplier[second]["sold_qty"], 3)
+		self.assertEqual(by_supplier[second]["cogs"], 360)
+		self.assertEqual(by_supplier[second]["closing_qty"], 2)
+		self.assertEqual(by_supplier[second]["closing_value"], 240)
+
+
+class TestStockProfitReport(TraderDeskTestCase):
+	def test_weighted_average_cost_and_period_split(self):
+		item, supplier, customer = make_item("Dal"), make_supplier("Mill"), make_customer("Shop")
+		yesterday = add_days(today(), -1)
+		trade.quick_purchase(COMPANY, supplier, [{"item_code": item, "qty": 10, "rate": 10}], yesterday)
+		trade.quick_purchase(COMPANY, supplier, [{"item_code": item, "qty": 10, "rate": 20}], today())
+		trade.quick_sale(COMPANY, customer, [{"item_code": item, "qty": 4, "rate": 30}], today())
+
+		row = next(
+			r for r in reports.stock_profit(COMPANY, today(), today(), "item") if r["item_code"] == item
+		)
+		self.assertEqual(row["opening_qty"], 10)
+		self.assertEqual(row["opening_value"], 100)
+		self.assertEqual(row["received_qty"], 10)
+		self.assertEqual(row["received_value"], 200)
+		self.assertEqual(row["sold_qty"], 4)
+		self.assertEqual(row["cogs"], 60)
+		self.assertEqual(row["sales"], 120)
+		self.assertEqual(row["profit"], 60)
+		self.assertEqual(row["closing_qty"], 16)
+		self.assertEqual(row["closing_value"], 240)
+		self.assertEqual(row["average_cost"], 15)
+
+	def test_opening_stock_import_counts_as_received_and_sets_prices(self):
+		self.set_ownership(True)
+		item, supplier = make_item("Tea"), make_supplier("Estate")
+		supplier_name = frappe.db.get_value("Supplier", supplier, "supplier_name")
+		content = (
+			"Supplier,Item,Opening Qty,Opening Cost / Unit,Opening Selling Price / Unit\n"
+			f"{supplier_name},{item},12,40,55\n"
+			"Nobody,Nothing,1,1,1\n"
+		)
+		result = opening_stock.import_opening_stock(COMPANY, content, today(), update_prices=True)
+		self.assertEqual(result["rows"], 1)
+		self.assertEqual(result["unknown_items"], ["Nothing"])
+
+		warehouse = ledger.supplier_warehouse(COMPANY, supplier)
+		self.assertEqual(self.bin_qty(item, warehouse), 12)
+		row = next(
+			r
+			for r in reports.stock_profit(COMPANY, today(), today(), "supplier_item")
+			if r["item_code"] == item
+		)
+		self.assertEqual(row["received_qty"], 12)
+		self.assertEqual(row["closing_value"], 480)
+		self.assertEqual(row["closing_sale_value"], 660)
+
+
+class TestPaymentsAndBalances(TraderDeskTestCase):
+	def test_payment_settles_oldest_bills_first_and_keeps_rest_as_advance(self):
+		item, supplier = make_item("Salt"), make_supplier("Mill")
+		first = trade.quick_purchase(
+			COMPANY, supplier, [{"item_code": item, "qty": 1, "rate": 100}], add_days(today(), -2)
+		)
+		second = trade.quick_purchase(
+			COMPANY, supplier, [{"item_code": item, "qty": 1, "rate": 100}], add_days(today(), -1)
+		)
+
+		make_payment(COMPANY, "Supplier", supplier, 150, self.cash, today())
+		self.assertEqual(flt(frappe.db.get_value("Purchase Invoice", first["name"], "outstanding_amount")), 0)
+		self.assertEqual(
+			flt(frappe.db.get_value("Purchase Invoice", second["name"], "outstanding_amount")), 50
+		)
+
+		make_payment(COMPANY, "Supplier", supplier, 80, self.cash, today())
+		row = next(
+			r
+			for r in reports.partner_balances(COMPANY, today(), today(), "Supplier")
+			if r["party"] == supplier
+		)
+		self.assertEqual(row["opening"], 200)
+		self.assertEqual(row["decreases"], 230)
+		self.assertEqual(row["closing"], -30)
+		self.assertEqual(row["status"], "advance")
+
+	def test_opening_balances(self):
+		supplier, customer = make_supplier("Old"), make_customer("Old")
+		journal.post_opening_balances(COMPANY, "Supplier", [{"party": supplier, "amount": 300}], today())
+		journal.post_opening_balances(COMPANY, "Customer", [{"party": customer, "amount": -40}], today())
+		suppliers = {r["party"]: r for r in reports.partner_balances(COMPANY, today(), today(), "Supplier")}
+		customers = {r["party"]: r for r in reports.partner_balances(COMPANY, today(), today(), "Customer")}
+		self.assertEqual(suppliers[supplier]["closing"], 300)
+		self.assertEqual(suppliers[supplier]["status"], "payable")
+		self.assertEqual(customers[customer]["closing"], -40)
+		self.assertEqual(customers[customer]["status"], "advance")
+
+
+class TestCashAndWages(TraderDeskTestCase):
+	def test_expense_and_drawing_post_journals(self):
+		expense = ledger.expense_accounts(COMPANY)[0].name
+		entry = journal.add_cash_entry(COMPANY, "Expense", 250, self.cash, expense, today(), "Electricity")
+		drawing = journal.add_cash_entry(COMPANY, "Owner Drawing", 1000, self.cash, None, today())
+		self.assertEqual(frappe.db.get_value("Journal Entry", entry, "docstatus"), 1)
+		accounts = frappe.get_all("Journal Entry Account", filters={"parent": drawing}, pluck="account")
+		self.assertIn(ledger.drawings_account(COMPANY), accounts)
+		self.assertEqual(frappe.db.count("Trader Cash Entry", {"journal_entry": ["in", [entry, drawing]]}), 2)
+
+	def test_wages_recover_advances_and_cannot_be_paid_twice(self):
+		worker, helper = make_employee("Worker"), make_employee("Helper")
+		journal.give_advance(COMPANY, worker, 300, self.cash, today())
+		self.assertEqual(journal.outstanding_advances([worker])[worker], 300)
+
+		entry = journal.pay_wages(
+			COMPANY,
+			[
+				{"employee": worker, "gross": 500, "advance_recovery": 200},
+				{"employee": helper, "gross": 400, "advance_recovery": 100},
+			],
+			self.cash,
+			today(),
+		)
+		lines = frappe.get_all(
+			"Journal Entry Account", filters={"parent": entry}, fields=["account", "debit", "credit"]
+		)
+		cash_credit = sum(flt(l.credit) for l in lines if l.account == self.cash)
+		self.assertEqual(cash_credit, 700)
+		self.assertEqual(journal.outstanding_advances([worker])[worker], 100)
+		helper_pay = frappe.get_value(
+			"Trader Wage Payment", {"employee": helper}, ["advance_recovered", "net"], as_dict=True
+		)
+		self.assertEqual(flt(helper_pay.advance_recovered), 0)
+		self.assertEqual(flt(helper_pay.net), 400)
+
+		with self.assertRaises(frappe.ValidationError):
+			journal.pay_wages(COMPANY, [{"employee": worker, "gross": 500}], self.cash, today())
+
+
+class TestToday(TraderDeskTestCase):
+	def test_summary_reflects_the_day(self):
+		item, supplier, customer = make_item("Flour"), make_supplier("Mill"), make_customer("Shop")
+		before = reports.today(COMPANY, today())
+		trade.quick_purchase(COMPANY, supplier, [{"item_code": item, "qty": 10, "rate": 10}], today())
+		trade.quick_sale(
+			COMPANY, customer, [{"item_code": item, "qty": 5, "rate": 16}], today(), True, self.cash
+		)
+		after = reports.today(COMPANY, today())
+		self.assertEqual(flt(after["sales"] - before["sales"], 2), 80)
+		self.assertEqual(flt(after["cogs"] - before["cogs"], 2), 50)
+		self.assertEqual(flt(after["payable"] - before["payable"], 2), 100)
+		self.assertEqual(flt(after["cash"] - before["cash"], 2), 80)

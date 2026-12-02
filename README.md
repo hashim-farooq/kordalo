@@ -9,6 +9,7 @@
 | Path | What it is |
 |---|---|
 | `kordalo/`, `banking/`, `pyproject.toml`, … | The Kordalo app (a Frappe app). **Generated** from the upstream engine by `tools/rebrand`. |
+| `trader_desk/` | **Trader Desk**, our own Frappe app (not generated): quick purchases and sales, supplier-wise stock and profit, supplier/customer balances, expenses and daily wages, at *Desk → Trader Desk*. Kept by the upstream sync and installed alongside `kordalo` on every site. |
 | `tools/rebrand/` | `rebrand.py` (regenerates the app from upstream), `check.py` (guards against leftover old names), `patch_frappe.py` (framework compatibility patch), logos, and `upstream.env` (pinned upstream versions). |
 | `docker/` | Production image (`docker build -f docker/Containerfile .`). |
 | `deploy/` | Everything to run Kordalo on a Hetzner server. Start with [deploy/README.md](deploy/README.md). |
@@ -43,11 +44,14 @@ Use a standard Frappe bench (Python 3.14, Node 24, MariaDB 11.8):
 bench init --frappe-branch v16.53.0 kordalo-bench && cd kordalo-bench
 python /path/to/kordalo/tools/rebrand/patch_frappe.py apps/frappe
 bench get-app kordalo /path/to/kordalo
-bench new-site dev.localhost --install-app kordalo
+ln -s /path/to/kordalo/trader_desk apps/trader_desk && bench pip install -e apps/trader_desk
+bench new-site dev.localhost --install-app kordalo --install-app trader_desk
 ```
 
 **Don't hand-edit generated app code** for durable changes: the next upstream sync regenerates it.
 Put customisations in `tools/rebrand/` (if it's about naming/branding) or in a separate Frappe app.
+Business features go in `trader_desk/` (or another app listed in `KEEP` in `tools/rebrand/rebrand.py`).
+Run its tests with `bench --site <site> run-tests --app trader_desk`.
 
 ## License
 GNU GPL v3; see [license.txt](license.txt) and [NOTICE.md](NOTICE.md).
