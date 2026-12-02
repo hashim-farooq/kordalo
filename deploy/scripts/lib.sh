@@ -1,5 +1,7 @@
 # Shared helpers. Sourced by the other scripts; run from the deploy directory.
 set -euo pipefail
+# Never pipe into `grep -q` in these scripts: it exits at the first match and, with pipefail, the
+# interrupted command makes the whole test false. Use `grep ... >/dev/null` instead.
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 DEPLOY_DIR="$(pwd)"
 
@@ -45,7 +47,7 @@ ensure_admin_domain() {
 
 # Creates the admin panel site if it does not exist yet. Its Administrator password is ADMIN_PASSWORD.
 create_admin_site() {
-  if list_sites | grep -qx "$ADMIN_DOMAIN"; then return 0; fi
+  if list_sites | grep -x "$ADMIN_DOMAIN" >/dev/null; then return 0; fi
   echo "==> Creating the admin panel site $ADMIN_DOMAIN"
   bench new-site "$ADMIN_DOMAIN" \
     --mariadb-user-host-login-scope='%' \

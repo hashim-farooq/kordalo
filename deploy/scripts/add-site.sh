@@ -13,7 +13,7 @@ SHARED="${2:-}"
 if ! [[ "$DOMAIN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
   echo "Not a valid domain: $DOMAIN" >&2; exit 1
 fi
-if list_sites | grep -qx "$DOMAIN"; then echo "$DOMAIN already exists" >&2; exit 1; fi
+if list_sites | grep -x "$DOMAIN" >/dev/null; then echo "$DOMAIN already exists" >&2; exit 1; fi
 
 if [ "$SHARED" = "--shared-admin-password" ]; then PASS="$ADMIN_PASSWORD"; else PASS="$(gen_secret 20)"; fi
 bench new-site "$DOMAIN" \

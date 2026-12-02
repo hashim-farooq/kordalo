@@ -22,11 +22,11 @@ for s in $(list_sites); do
   echo "==> Migrating $s"
   bench --site "$s" migrate
   [ "$s" = "$ADMIN_DOMAIN" ] && continue
-  if ! bench --site "$s" list-apps | grep -q "^trader_desk"; then
+  if ! bench --site "$s" list-apps | grep "^trader_desk" >/dev/null; then
     echo "==> Installing Trader Desk on $s"
     bench --site "$s" install-app trader_desk
   fi
-  if ! bench --site "$s" list-apps | grep -q "^kordalo_help"; then
+  if ! bench --site "$s" list-apps | grep "^kordalo_help" >/dev/null; then
     echo "==> Installing Help on $s"
     bench --site "$s" install-app kordalo_help
   fi

@@ -22,7 +22,7 @@ docker compose exec -T backend wait-for-it -t 180 db:3306
 docker compose exec -T backend wait-for-it -t 60 redis-cache:6379
 docker compose exec -T backend wait-for-it -t 60 redis-queue:6379
 
-if list_sites | grep -qx "$PRIMARY_DOMAIN"; then
+if list_sites | grep -x "$PRIMARY_DOMAIN" >/dev/null; then
   echo "==> Site $PRIMARY_DOMAIN already exists"
 else
   echo "==> Creating site $PRIMARY_DOMAIN (takes a few minutes)"
