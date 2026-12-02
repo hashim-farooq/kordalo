@@ -139,6 +139,40 @@ def chat_completion(provider: config.Provider, messages: list[dict[str, str]]) -
 	return content.strip()
 
 
+def anthropic_completion(provider: config.Provider, messages: list[dict[str, str]]) -> str:
+	"""Ask Claude through the Anthropic SDK. On a refusal the API retries on a fallback model itself."""
+	import anthropic
+
+	system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+	turns = [m for m in messages if m["role"] in ("user", "assistant")]
+	while turns and turns[0]["role"] != "user":
+		turns.pop(0)
+	client = anthropic.Anthropic(api_key=provider.api_key, timeout=config.ANTHROPIC_TIMEOUT, max_retries=1)
+	try:
+		response = client.beta.messages.create(
+			model=provider.model,
+			max_tokens=config.ANTHROPIC_MAX_TOKENS,
+			system=system,
+			messages=turns,
+			output_config={"effort": config.ANTHROPIC_EFFORT},
+			betas=["server-side-fallback-2026-07-01"],
+			fallbacks="default",
+		)
+	except (anthropic.APITimeoutError, anthropic.APIConnectionError):
+		raise ProviderError(provider.name, "connection error or timeout") from None
+	except anthropic.APIStatusError as exc:
+		raise ProviderError(provider.name, f"HTTP {exc.status_code}", exc.status_code) from None
+	except Exception as exc:
+		raise ProviderError(provider.name, type(exc).__name__) from None
+
+	if response.stop_reason == "refusal":
+		raise ProviderError(provider.name, "declined to answer")
+	text = "".join(block.text for block in response.content if block.type == "text").strip()
+	if not text:
+		raise ProviderError(provider.name, "empty response")
+	return text
+
+
 def complete(messages: list[dict[str, str]]) -> tuple[str, str]:
 	"""Try each configured provider in order; returns (answer, provider name)."""
 	providers = config.configured_providers()
@@ -146,7 +180,8 @@ def complete(messages: list[dict[str, str]]) -> tuple[str, str]:
 		raise AssistantUnavailable(UNAVAILABLE_MESSAGE)
 	for provider in providers:
 		try:
-			return chat_completion(provider, messages), provider.name
+			call = anthropic_completion if provider.kind == "anthropic" else chat_completion
+			return call(provider, messages), provider.name
 		except ProviderError as error:
 			frappe.logger("kordalo_help").warning(
 				f"Help assistant provider {error.provider} (model {provider.model}) failed, "

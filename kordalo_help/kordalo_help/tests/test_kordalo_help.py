@@ -12,6 +12,7 @@ from kordalo_help import api, assistant, config, guides, search
 
 GROQ_KEY = "gsk_TEST_SECRET_groq_0123456789"
 OPENROUTER_KEY = "sk-or-TEST_SECRET_openrouter_9876543210"
+ANTHROPIC_KEY = "sk-ant-TEST_SECRET_anthropic_5555555555"
 
 FIXTURES = {
 	"getting-started/01-welcome.md": """---
@@ -111,6 +112,8 @@ ENV_KEYS = [
 	"GROQ_MODEL",
 	"OPENROUTER_API_KEY",
 	"OPENROUTER_MODEL",
+	"ANTHROPIC_API_KEY",
+	"ANTHROPIC_MODEL",
 ]
 
 CONF_KEYS = [key.lower() for key in ENV_KEYS]
@@ -121,6 +124,21 @@ def provider_response(content: str = "1. Click **Help**.\n\nSource: Welcome to K
 	response.status_code = status
 	response.json.return_value = {"choices": [{"message": {"content": content}}]}
 	return response
+
+
+def claude_response(text: str = "From Claude.\n\nSource: Make a Quotation", stop_reason: str = "end_turn"):
+	from types import SimpleNamespace
+
+	content = [SimpleNamespace(type="thinking", thinking="")]
+	if text:
+		content.append(SimpleNamespace(type="text", text=text))
+	return SimpleNamespace(stop_reason=stop_reason, content=content)
+
+
+def claude_client(create):
+	client = MagicMock()
+	client.beta.messages.create.side_effect = create
+	return MagicMock(return_value=client), client
 
 
 class TestKordaloHelp(IntegrationTestCase):
@@ -379,6 +397,58 @@ class TestKordaloHelp(IntegrationTestCase):
 
 		empty = api.ask("   ")
 		self.assertFalse(empty["covered"])
+
+	def test_claude_answers_first_when_an_anthropic_key_is_set(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		self.assertEqual([p.name for p in config.configured_providers()], ["anthropic", "groq", "openrouter"])
+		factory, client = claude_client(lambda **kwargs: claude_response())
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch("kordalo_help.assistant.requests.post") as post,
+		):
+			result = api.ask("create a quotation", history=[{"role": "assistant", "content": "Hello"}])
+		post.assert_not_called()
+		self.assertEqual(result["provider"], "anthropic")
+		self.assertIn("From Claude.", result["answer"])
+		self.assertEqual(factory.call_args.kwargs["api_key"], ANTHROPIC_KEY)
+
+		request = client.beta.messages.create.call_args.kwargs
+		self.assertEqual(request["model"], "claude-opus-5-5")
+		self.assertEqual(request["fallbacks"], "default")
+		self.assertEqual(request["betas"], ["server-side-fallback-2026-07-01"])
+		self.assertNotIn("temperature", request)
+		self.assertIn("Kordalo", request["system"])
+		self.assertEqual(request["messages"][0]["role"], "user")
+		self.assertNotIn("system", {m["role"] for m in request["messages"]})
+
+	def test_claude_refusal_or_error_falls_back_without_leaking_the_key(self):
+		import anthropic
+
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		failures = [
+			lambda **kwargs: claude_response(text="", stop_reason="refusal"),
+			lambda **kwargs: claude_response(text=""),
+		]
+		status_error = anthropic.RateLimitError(
+			f"rate limited for {ANTHROPIC_KEY}", response=MagicMock(status_code=429, headers={}), body=None
+		)
+
+		def raise_status(**kwargs):
+			raise status_error
+
+		for create in (*failures, raise_status):
+			self.reset_counters()
+			factory, _ = claude_client(create)
+			with (
+				patch("anthropic.Anthropic", factory),
+				patch("kordalo_help.assistant.requests.post", return_value=provider_response()),
+				patch.object(frappe.logger("kordalo_help"), "warning") as warning,
+			):
+				result = api.ask("create a quotation")
+			self.assertEqual(result["provider"], "groq")
+			logged = " ".join(str(c) for c in warning.call_args_list)
+			self.assertIn("anthropic", logged)
+			self.assertNotIn(ANTHROPIC_KEY, logged + json.dumps(result, default=str))
 
 	def test_provider_fallback(self):
 		self.enable_ai()

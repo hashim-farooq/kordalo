@@ -18,9 +18,11 @@ then from the environment variable of the same name in upper case.
 | Site config key        | Environment variable   | Default                                    |
 | ---------------------- | ---------------------- | ------------------------------------------ |
 | `help_ai_enabled`      | `HELP_AI_ENABLED`      | `1`                                        |
-| `help_ai_providers`    | `HELP_AI_PROVIDERS`    | `groq,openrouter` (tried in order)         |
+| `help_ai_providers`    | `HELP_AI_PROVIDERS`    | `anthropic,groq,openrouter` (tried in order; Claude always first when its key is set) |
 | `help_ai_daily_limit`  | `HELP_AI_DAILY_LIMIT`  | `50` questions per user per day            |
 | `help_ai_cache_ttl`    | `HELP_AI_CACHE_TTL`    | `86400` seconds                            |
+| `anthropic_api_key`    | `ANTHROPIC_API_KEY`    | (none: provider skipped)                   |
+| `anthropic_model`      | `ANTHROPIC_MODEL`      | `claude-opus-5-5` (effort `low`, server-side refusal fallback) |
 | `groq_api_key`         | `GROQ_API_KEY`         | (none: provider skipped)                   |
 | `groq_model`           | `GROQ_MODEL`           | `llama-3.3-70b-versatile`                  |
 | `openrouter_api_key`   | `OPENROUTER_API_KEY`   | (none: provider skipped)                   |

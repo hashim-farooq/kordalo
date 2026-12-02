@@ -6,7 +6,7 @@ from typing import Any
 
 import frappe
 
-DEFAULT_PROVIDERS = "groq,openrouter"
+DEFAULT_PROVIDERS = "anthropic,groq,openrouter"
 DEFAULT_DAILY_LIMIT = 50
 DEFAULT_CACHE_TTL = 86400
 
@@ -19,7 +19,18 @@ REQUEST_TIMEOUT = 30
 TEMPERATURE = 0.2
 MAX_TOKENS = 800
 
+# Anthropic answers with Claude through its own SDK; the others speak the OpenAI chat format.
+ANTHROPIC_MAX_TOKENS = 4000
+ANTHROPIC_TIMEOUT = 60
+ANTHROPIC_EFFORT = "low"
+
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
+	"anthropic": {
+		"kind": "anthropic",
+		"base_url": "",
+		"model": "claude-opus-5-5",
+		"headers": {},
+	},
 	"groq": {
 		"base_url": "https://api.groq.com/openai/v1",
 		"model": "llama-3.3-70b-versatile",
@@ -40,6 +51,7 @@ class Provider:
 	model: str
 	api_key: str = field(repr=False)
 	headers: dict[str, str] = field(default_factory=dict)
+	kind: str = "openai"
 
 	def __repr__(self) -> str:
 		return f"Provider(name={self.name!r}, model={self.model!r})"
@@ -87,6 +99,9 @@ def cache_ttl() -> int:
 def provider_names() -> list[str]:
 	raw = get_setting("help_ai_providers", DEFAULT_PROVIDERS)
 	names = raw if isinstance(raw, list | tuple) else str(raw).split(",")
+	# Whenever an Anthropic key is set, Claude answers first; the others are fallbacks.
+	if get_setting("anthropic_api_key"):
+		names = ["anthropic", *names]
 	result: list[str] = []
 	for name in names:
 		name = str(name).strip().lower()
@@ -113,6 +128,7 @@ def configured_providers() -> list[Provider]:
 				model=str(model),
 				api_key=str(api_key),
 				headers=dict(defaults["headers"]),
+				kind=defaults.get("kind", "openai"),
 			)
 		)
 	return providers
