@@ -106,7 +106,7 @@ def provision_site(name: str) -> None:
 def _create(doc, progress: Progress) -> None:
 	site = doc.domain
 	if not bench.site_exists(site):
-		root_password = os.environ.get("DB_ROOT_PASSWORD") or frappe.conf.get("root_password")
+		root_password = os.environ.get("DB_ROOT_PASSWORD")
 		if not root_password:
 			raise bench.BenchError(
 				"This worker has no database root password. Client sites are created by the "
