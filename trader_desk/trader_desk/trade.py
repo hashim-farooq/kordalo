@@ -122,7 +122,7 @@ def _available(item_code: str, warehouse: str) -> float:
 
 def _sale_sources(company: str, item_code: str, supplier: str | None) -> list[str]:
 	"""Warehouses a sale may draw from, in the order they are used."""
-	if not settings().supplier_ownership:
+	if not settings(company).supplier_ownership:
 		return [default_warehouse(company)]
 	if supplier:
 		warehouse = frappe.db.get_value(
@@ -176,7 +176,7 @@ def quick_sale(
 	post_invoice: bool = True,
 	paid_to: str | None = None,
 ) -> dict:
-	customer = customer or settings().walk_in_customer
+	customer = customer or settings(company).walk_in_customer
 	if not customer:
 		frappe.throw(_("Choose a customer, or set a walk-in customer in Setup."))
 	if not frappe.db.exists("Customer", customer):
