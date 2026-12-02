@@ -431,6 +431,23 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertNotIn("system", {m["role"] for m in request["messages"]})
 		self.assertEqual([s["title"] for s in result["sources"]], ["Make a Quotation"])
 
+	def test_claude_sees_other_roles_guides_labelled_so_it_can_say_who_can(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		factory, client = claude_client(
+			lambda **kwargs: claude_response("You need the Sales User role.\n\nSource: Make a Quotation")
+		)
+		with (
+			patch.object(guides, "user_roles", return_value={"Accounts User", "Desk User"}),
+			patch("anthropic.Anthropic", factory),
+		):
+			result = api.ask("how do I make a quotation")
+		library = client.beta.messages.create.call_args.kwargs["system"][1]["text"]
+		self.assertIn('<guide title="Make a Quotation" where=', library)
+		self.assertIn('roles="Sales User, Sales Manager"', library)
+		self.assertNotIn("Hidden App", library)
+		# The Help page still doesn't link this user to a guide they can't open.
+		self.assertEqual(result["sources"], [])
+
 	def test_claude_reads_the_whole_library_even_when_search_finds_nothing(self):
 		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
 		question = "yeh wala kaam kaise hota hai"

@@ -53,8 +53,8 @@ Kordalo posts one **Journal Entry** with **Entry Type** "Opening Entry" (and **I
 
 Posting again adds new balances on top; it does not replace the old ones. If you made a mistake:
 
-1. On the **Suppliers & Customers** tab, set **From** and **To** so they include the opening date and click **Ledger** on the party's row.
-2. Click the Journal Entry's voucher number to open it.
+1. Type `Journal Entry List` in the search bar and open it.
+2. Filter **Entry Type** to **Opening Entry**, and open the entry with your opening date. (In a party's **Ledger** the opening entry is folded into the **Opening** row; tick **Show Opening Entries** there to see it.)
 3. Click **Cancel** and confirm. All parties in that entry lose their opening balance, not just the wrong one.
 4. Post the balances again for every party that was in it.
 

@@ -34,6 +34,10 @@ Only users with the **Accounts Manager** role (the Owner and Accountant logins h
   - **Print Receipt on Order Complete**: open the print window after each sale.
   - **Applicable for Users**: the users (cashiers) allowed to use this profile.
 
+## Letting customers pay part now
+
+Tick **Allow Partial Payment** if cashiers may take part payment and leave the rest on the customer's account. Without it, every till sale must be paid in full.
+
 ## Adding a cashier to the till
 
 1. Open the POS Profile.

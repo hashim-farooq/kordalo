@@ -35,9 +35,9 @@ Turn it on **before** you enter opening stock and purchases. Stock already in th
 
 ## Calculate average cost automatically
 
-Moving Average means every purchase updates the item's weighted-average cost, and every sale and loss is valued at that average. When ticked, Trader Desk sets the **Default Valuation Method** in Stock Settings to **Moving Average**. The company's own **Default Stock Valuation Method** must also say Moving Average (see *How stock cost is worked out* below). Saving it needs the **Stock Manager** role. If stock transactions already exist, Kordalo refuses with "Can't change the valuation method, as there are transactions against some items which do not have its own valuation method", so set it before you start.
+Moving Average means every purchase updates the item's weighted-average cost, and every sale and loss is valued at that average. When ticked, Trader Desk sets this company's **Default Stock Valuation Method** (and the **Default Valuation Method** in Stock Settings) to **Moving Average**. Saving it needs the **Stock Manager** role. If stock transactions already exist, Kordalo refuses with "Can't change the valuation method, as there are transactions against some items which do not have its own valuation method", so set it before you start.
 
-The tick shows whether Stock Settings already uses Moving Average. Unticking it does not switch the method back, so after saving the box is ticked again.
+The tick shows whether this company already uses Moving Average. Unticking it does not switch the method back, so after saving the box is ticked again.
 
 ## How stock cost is worked out
 
@@ -48,7 +48,7 @@ For each item Kordalo uses, in this order:
 1. The item's own **Valuation Method** (item → **Inventory** tab). Items created by **Import Excel Workbook** are set to **Moving Average**.
 2. Otherwise the company's **Default Stock Valuation Method** (Company record → **Stock and Manufacturing** tab).
 
-The company setting is used before the Stock Settings one. So after ticking **Calculate average cost automatically**, check the company's **Default Stock Valuation Method** too; if it still says **FIFO**, ask an Accounts Manager or System Manager to change it to **Moving Average** before the first purchase.
+Ticking **Calculate average cost automatically** in Trader Desk changes the company's **Default Stock Valuation Method** for you. Do it before the first purchase: once stock has moved, Kordalo refuses the change.
 
 ## Walk-in customer
 

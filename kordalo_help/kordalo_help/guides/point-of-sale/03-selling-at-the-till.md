@@ -3,7 +3,7 @@ title: Selling at the Till
 summary: How to make a sale on the Point of Sale screen, from choosing the customer and items to taking payment and printing the receipt.
 app: kordalo
 roles_any: [Sales User, Sales Manager, Accounts User, Accounts Manager]
-keywords: [pos, point of sale, till, counter sale, cash sale, checkout, receipt, rasid, barcode, scan, change, discount, new order, recent orders, split payment, part cash, cash and card, do tarah payment, return, wapsi, refund, paise wapas, loose, weight, kg, customer name, select customer, customer naam]
+keywords: [pos, point of sale, till, counter sale, cash sale, checkout, receipt, rasid, barcode, scan, change, discount, new order, recent orders, split payment, part cash, cash and card, do tarah payment, return, wapsi, refund, paise wapas, loose, weight, kg, customer name, select customer, customer naam, partial payment, part payment, udhaar, credit sale, sell by amount, rupay ka maal]
 ---
 
 # Selling at the Till
@@ -29,6 +29,19 @@ The sale is saved and submitted, and the stock goes down.
 3. Check that **Paid Amount** matches the **Grand Total**, then click **Complete Order**.
 
 Only the payment methods in your POS Profile's **Payment Methods** table are shown. The ready-made profile has only **Cash**; ask the manager to add another method (see *POS Profile*).
+
+## Customer pays only part now (rest on credit)
+
+This works only if the till's POS Profile has **Allow Partial Payment** ticked (an Accounts Manager sets it). Then:
+
+1. At **Checkout**, type only the amount the customer paid now.
+2. Click **Complete Order**. The sale is saved as **Partly Paid** and the rest shows in the customer's balance.
+
+Without that setting you get "Partial Payment in POS Transactions are not allowed." Collecting the rest later is done by the owner or accountant (Trader Desk → **Receive from Customer**), not at the till.
+
+## Selling by amount ("Rs 500 ka maal")
+
+The till sells by quantity. Divide the amount by the price per Kg and type that quantity, e.g. Rs 500 at Rs 2,000 per Kg → **0.25**. (Quick Sale in Trader Desk has an **Or amount** box that does this for you, but it needs the Accounts User role.)
 
 ## After the sale: receipt and next customer
 
