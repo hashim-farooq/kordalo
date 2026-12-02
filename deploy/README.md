@@ -78,7 +78,8 @@ tag ──► Release: build ► smoke test ► publish :v1.2.0 ► GitHub Relea
 | Redeploy / roll back to a release | *Actions → Release → Run workflow* with that version |
 | Upstream engine update | The weekly *Upstream sync* PR → merge when green → tag a release |
 | Change a setting/secret | Update it in GitHub, then redeploy the current version |
-| New customer site | *Actions → New client site → Run workflow* with the subdomain (e.g. `acme` → `acme.kordalo.com`), then approve. Needs a wildcard `*` A record (or one for that name) pointing at the server. Log in as Administrator with `ADMIN_PASSWORD`. Manual alternative: `ssh kordalo` → `cd ~/kordalo-deploy && bash scripts/add-site.sh acme.kordalo.com` |
+| New customer site | Open the admin panel at **https://admin.kordalo.com** (Administrator / `ADMIN_PASSWORD`) → *Clients → + Add Client Site*: business name, web address, country, currency, financial year, Trader Desk / POS, and the owner's login. The site is created, set up and given HTTPS in about five minutes; the owner can log in straight away. Needs the wildcard `*` A record. Fallback without the panel: *Actions → New client site*. |
+| Client users | In the admin panel open the client → *Users → Add user* (Owner, Accountant, Trader or Cashier), *Reset password*, *Enable / disable*. *Site → Suspend* blocks a site without deleting anything. |
 | Logs / status | `ssh kordalo` → `cd ~/kordalo-deploy && docker compose ps` / `docker compose logs -f backend` |
 | Disaster recovery | New server (steps 3–4) → `DEPLOY_HOST` = new IP → `ssh kordalo` → `bash ~/kordalo-deploy/scripts/restore.sh` after one deploy run |
 

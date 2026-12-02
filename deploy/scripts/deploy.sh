@@ -13,6 +13,8 @@ for v in DB_ROOT_PASSWORD ADMIN_PASSWORD RESTIC_PASSWORD; do
   if [ -z "${!v:-}" ]; then set_env "$v" "$(gen_secret 32)"; NEW_SECRETS=1; fi
 done
 
+ensure_admin_domain
+
 echo "==> Pulling images and starting the stack"
 docker compose pull
 docker compose up -d
@@ -34,6 +36,8 @@ else
   bench --site "$PRIMARY_DOMAIN" enable-scheduler
 fi
 
+create_admin_site
+
 if [ -n "${RESTIC_REPOSITORY:-}" ]; then
   echo "==> Preparing off-site backup repository"
   restic_run "$RESTIC_IMAGE" cat config >/dev/null 2>&1 || restic_run "$RESTIC_IMAGE" init
@@ -46,6 +50,7 @@ fi
 
 echo
 echo "Done. Open https://$PRIMARY_DOMAIN  (user: Administrator)"
+echo "Admin panel (create client sites and their users): https://$ADMIN_DOMAIN/app/client-site"
 if [ "$NEW_SECRETS" = 1 ]; then
   echo
   echo "New secrets were generated and saved in $DEPLOY_DIR/.env."

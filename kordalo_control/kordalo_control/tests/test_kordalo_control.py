@@ -1,0 +1,259 @@
+import os
+import subprocess
+from unittest.mock import patch
+
+import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils.password import check_password
+
+from kordalo_control import api, bench, provision, remote
+from kordalo_control.roles import ROLE_PRESETS
+from kordalo_control.run_remote import RESULT_MARKER
+
+ROOT_PASSWORD = "root-secret-for-tests"
+OWNER_PASSWORD = "owner-pass-123"
+TEST_USERS = ("kc-trader@example.com",)
+
+
+def client_site(subdomain: str = "kctest-acme", **values):
+	return frappe.get_doc(
+		{
+			"doctype": "Client Site",
+			"company_name": "Acme Dry Fruits & Co.",
+			"subdomain": subdomain,
+			"country": "Pakistan",
+			"currency": "PKR",
+			"fy_start_month": "July",
+			"trader_desk": 1,
+			"pos": 1,
+			"owner_full_name": "Talha Butt",
+			"owner_email": "Talha@Example.com",
+			"owner_password": OWNER_PASSWORD,
+			**values,
+		}
+	)
+
+
+def insert_site(subdomain: str = "kctest-acme", **values):
+	with patch("kordalo_control.provision.enqueue_provision") as enqueue:
+		doc = client_site(subdomain, **values).insert()
+	return doc, enqueue
+
+
+class TestClientSite(IntegrationTestCase):
+	def tearDown(self):
+		for name in frappe.get_all("Client Site", filters={"name": ["like", "kctest-%"]}, pluck="name"):
+			frappe.delete_doc("Client Site", name, force=True)
+		for name in frappe.get_all("Client Site", filters={"name": "old.localhost"}, pluck="name"):
+			frappe.delete_doc("Client Site", name, force=True)
+		for user in TEST_USERS:
+			if frappe.db.exists("User", user):
+				frappe.delete_doc("User", user, force=True)
+		frappe.db.commit()
+
+	def test_new_site_is_validated(self):
+		for values in (
+			{"subdomain": "Bad Name!"},
+			{"subdomain": "admin"},
+			{"subdomain": "kctest-x", "owner_password": "short"},
+			{"subdomain": "kctest-x", "owner_email": ""},
+			{"subdomain": "kctest-x", "owner_email": "not-an-email"},
+		):
+			with self.subTest(values=values), self.assertRaises(frappe.ValidationError):
+				insert_site(**values)
+
+	def test_insert_queues_creation_and_keeps_the_password_encrypted(self):
+		doc, enqueue = insert_site()
+		self.assertEqual(doc.name, "kctest-acme.localhost")
+		self.assertEqual(doc.status, "Queued")
+		self.assertEqual(doc.owner_email, "talha@example.com")
+		enqueue.assert_called_once_with(doc.name)
+		stored = frappe.db.get_value("Client Site", doc.name, "owner_password")
+		self.assertNotIn(OWNER_PASSWORD, stored or "")
+		self.assertEqual(doc.get_password("owner_password"), OWNER_PASSWORD)
+
+	def test_an_existing_site_name_cannot_be_reused(self):
+		with patch(
+			"kordalo_control.kordalo_control.doctype.client_site.client_site.site_exists", return_value=True
+		):
+			with self.assertRaises(frappe.ValidationError):
+				insert_site()
+
+	def _provision(self, doc, run=None, execute=None, root_password=ROOT_PASSWORD):
+		calls = {"run": [], "execute": []}
+
+		def fake_run(args, env=None, secrets=(), timeout=0):
+			calls["run"].append((args, secrets))
+			return run(args) if run else ""
+
+		def fake_execute(site, function, kwargs=None, env=None, secrets=()):
+			calls["execute"].append((site, function, kwargs, env))
+			if execute:
+				return execute(function, kwargs)
+			if function == "complete_setup":
+				return {"status": "ok", "companies": [kwargs["company_name"]]}
+			if function == "setup_pos":
+				return f"{kwargs['company']} POS"
+			return {}
+
+		environ = {"DB_ROOT_PASSWORD": root_password} if root_password else {}
+		with (
+			patch.dict(os.environ, environ, clear=False),
+			patch("kordalo_control.provision.bench.site_exists", return_value=False),
+			patch("kordalo_control.provision.bench.run", side_effect=fake_run),
+			patch("kordalo_control.provision.bench.execute", side_effect=fake_execute),
+			patch("kordalo_control.api.refresh_site"),
+		):
+			if not root_password:
+				os.environ.pop("DB_ROOT_PASSWORD", None)
+			provision.provision_site(doc.name)
+		return calls, frappe.get_doc("Client Site", doc.name)
+
+	def test_provisioning_creates_the_site_and_forgets_the_password(self):
+		doc, _ = insert_site()
+		calls, doc = self._provision(doc)
+
+		self.assertEqual(doc.status, "Active", doc.provision_log)
+		new_site, secrets = calls["run"][0]
+		self.assertEqual(new_site[:2], ["new-site", "kctest-acme.localhost"])
+		self.assertIn("trader_desk", new_site)
+		self.assertIn(ROOT_PASSWORD, secrets)
+		self.assertEqual([c[1] for c in calls["execute"]], ["complete_setup", "setup_pos", "upsert_user"])
+
+		setup = calls["execute"][0][2]
+		self.assertEqual((setup["fy_start_date"][5:], setup["fy_end_date"][5:]), ("07-01", "06-30"))
+		self.assertEqual(setup["company_abbr"], "ADF")
+		self.assertEqual(setup["timezone"], "Asia/Karachi")
+
+		owner = calls["execute"][2]
+		self.assertEqual(
+			owner[2], {"email": "talha@example.com", "full_name": "Talha Butt", "preset": "Owner"}
+		)
+		self.assertEqual(owner[3], {"KORDALO_USER_PASSWORD": OWNER_PASSWORD})
+		self.assertNotIn(OWNER_PASSWORD, str(owner[2]))
+
+		self.assertEqual([(u.email, u.role_preset) for u in doc.users], [("talha@example.com", "Owner")])
+		self.assertIsNone(doc.get_password("owner_password", raise_exception=False))
+		self.assertNotIn(ROOT_PASSWORD, doc.provision_log)
+		self.assertTrue(doc.provisioned_on)
+
+	def test_a_failure_is_logged_and_can_be_retried(self):
+		doc, _ = insert_site()
+
+		def fail(args):
+			raise bench.BenchError("Database error: disk full")
+
+		_, doc = self._provision(doc, run=fail)
+		self.assertEqual(doc.status, "Failed")
+		self.assertIn("FAILED: Database error: disk full", doc.provision_log)
+		self.assertEqual(doc.get_password("owner_password"), OWNER_PASSWORD)
+
+		with patch("kordalo_control.provision.enqueue_provision") as enqueue:
+			api.retry(doc.name)
+		enqueue.assert_called_once_with(doc.name)
+		self.assertEqual(frappe.db.get_value("Client Site", doc.name, "status"), "Queued")
+
+		_, doc = self._provision(doc)
+		self.assertEqual(doc.status, "Active", doc.provision_log)
+
+	def test_a_worker_without_the_root_password_refuses(self):
+		doc, _ = insert_site()
+		calls, doc = self._provision(doc, root_password=None)
+		self.assertEqual(doc.status, "Failed")
+		self.assertIn("provisioner", doc.provision_log)
+		self.assertEqual(calls["run"], [])
+
+	def test_fiscal_year_abbreviation_and_timezone(self):
+		self.assertEqual(provision.fiscal_year("July", "2026-12-02"), ("2026-07-01", "2027-06-30"))
+		self.assertEqual(provision.fiscal_year("July", "2026-03-01"), ("2025-07-01", "2026-06-30"))
+		self.assertEqual(provision.fiscal_year("January", "2026-03-01"), ("2026-01-01", "2026-12-31"))
+		self.assertEqual(provision.abbreviation("Butt Dry Fruits & Co."), "BDF")
+		self.assertEqual(provision.timezone_for("Pakistan"), "Asia/Karachi")
+
+	def test_import_existing_sites(self):
+		with patch(
+			"kordalo_control.api.bench.hosted_sites", return_value=[frappe.local.site, "old.localhost"]
+		):
+			self.assertEqual(api.import_existing_sites(), ["old.localhost"])
+			self.assertEqual(api.import_existing_sites(), [])
+		doc = frappe.get_doc("Client Site", "old.localhost")
+		self.assertEqual((doc.status, doc.subdomain, doc.company_name), ("Active", "old", "Old"))
+
+	def test_tls_is_only_confirmed_for_hosted_sites_and_only_to_caddy(self):
+		site = frappe.local.site
+		try:
+			frappe.local.request_ip = "172.18.0.5"
+			self.assertEqual(api.tls_allowed(site), "ok")
+			for domain in ("missing.localhost", "../etc", "", None):
+				with self.subTest(domain=domain), self.assertRaises(frappe.DoesNotExistError):
+					api.tls_allowed(domain)
+			frappe.local.request_ip = "8.8.8.8"
+			with self.assertRaises(frappe.PermissionError):
+				api.tls_allowed(site)
+		finally:
+			frappe.local.request_ip = None
+
+
+class TestRemote(IntegrationTestCase):
+	"""remote.* runs on a client site; here it runs on the test site itself."""
+
+	def tearDown(self):
+		for user in TEST_USERS:
+			if frappe.db.exists("User", user):
+				frappe.delete_doc("User", user, force=True)
+		frappe.db.commit()
+
+	def test_every_preset_role_exists(self):
+		for preset, roles in ROLE_PRESETS.items():
+			for role in roles:
+				with self.subTest(preset=preset, role=role):
+					self.assertTrue(frappe.db.exists("Role", role))
+
+	def test_users_get_the_preset_roles_and_password(self):
+		email = TEST_USERS[0]
+		with patch.dict(os.environ, {remote.PASSWORD_ENV: "trader-pass-1"}):
+			result = remote.upsert_user(email, "Kc Trader", "Trader")
+		self.assertEqual(result["roles"], sorted(ROLE_PRESETS["Trader"]))
+		self.assertEqual(check_password(email, "trader-pass-1"), email)
+
+		remote.upsert_user(email, "Kc Trader", "Cashier")
+		roles = set(frappe.get_roles(email))
+		self.assertIn("Sales User", roles)
+		self.assertNotIn("Purchase User", roles)
+
+		with patch.dict(os.environ, {remote.PASSWORD_ENV: "another-pass-2"}):
+			remote.set_password(email)
+		self.assertEqual(check_password(email, "another-pass-2"), email)
+
+		remote.set_enabled(email, 0)
+		self.assertEqual(frappe.db.get_value("User", email, "enabled"), 0)
+
+		for protected in ("Administrator", "Guest"):
+			with self.subTest(user=protected), self.assertRaises(frappe.ValidationError):
+				remote.upsert_user(protected, "x", "Owner")
+
+	def test_stats(self):
+		stats = remote.stats()
+		self.assertEqual(set(stats), {"setup_complete", "companies", "users", "last_active"})
+		self.assertTrue(stats["companies"])
+		self.assertNotIn("Administrator", [u["email"] for u in stats["users"]])
+
+
+class TestBench(IntegrationTestCase):
+	def test_execute_reads_the_result_and_hides_secrets(self):
+		site = frappe.local.site
+		ok = subprocess.CompletedProcess([], 0, stdout=f'noise\n{RESULT_MARKER}{{"a": 1}}\n', stderr="")
+		with patch("kordalo_control.bench.subprocess.run", return_value=ok) as run:
+			self.assertEqual(bench.execute(site, "stats", env={"X": "1"}), {"a": 1})
+		command = run.call_args.args[0]
+		self.assertEqual(command[1:4], ["-m", "kordalo_control.run_remote", site])
+		self.assertEqual(run.call_args.kwargs["env"]["X"], "1")
+
+		failed = subprocess.CompletedProcess([], 1, stdout="", stderr="Access denied for root:s3cret")
+		with patch("kordalo_control.bench.subprocess.run", return_value=failed):
+			with self.assertRaises(bench.BenchError) as raised:
+				bench.run(["--site", site, "migrate"], secrets=("s3cret",))
+		self.assertNotIn("s3cret", str(raised.exception))
+
+		with self.assertRaises(bench.BenchError):
+			bench.execute("missing.localhost", "stats")

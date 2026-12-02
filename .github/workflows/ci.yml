@@ -64,14 +64,14 @@ jobs:
       - id: diff
         name: Does this change touch the engine?
         # The full engine suite (4 x ~13 min of upstream tests) only runs when something other than
-        # trader_desk/, docs or the deploy kit changed. Pushes to main always run everything.
+        # trader_desk/, kordalo_control/, docs or the deploy kit changed. Pushes to main always run everything.
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "engine=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
           echo "$changed"
-          engine=$(echo "$changed" | grep -vE '^(trader_desk/|deploy/|.*\.md$|license\.txt$)' || true)
+          engine=$(echo "$changed" | grep -vE '^(trader_desk/|kordalo_control/|deploy/|.*\.md$|license\.txt$)' || true)
           [ -n "$engine" ] && echo "engine=true" >> "$GITHUB_OUTPUT" || echo "engine=false" >> "$GITHUB_OUTPUT"
 
   server-tests:
@@ -117,7 +117,7 @@ jobs:
             ~/.cache/pip
             ~/.cache/yarn
             ~/.cache/kordalo-ci
-          key: bench-${{ runner.os }}-${{ hashFiles('tools/rebrand/upstream.env', 'pyproject.toml', 'yarn.lock', 'trader_desk/pyproject.toml') }}
+          key: bench-${{ runner.os }}-${{ hashFiles('tools/rebrand/upstream.env', 'pyproject.toml', 'yarn.lock', 'trader_desk/pyproject.toml', 'kordalo_control/pyproject.toml') }}
           restore-keys: bench-${{ runner.os }}-
       - &hosts
         name: Add test_site to hosts
@@ -140,7 +140,7 @@ jobs:
         run: tail -n 200 ~/frappe-bench/bench_start.log || true
 
   trader-desk-tests:
-    name: Trader Desk tests
+    name: Trader Desk & admin panel tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services: *mariadb
@@ -158,6 +158,9 @@ jobs:
       - name: Run Trader Desk tests
         working-directory: /home/runner/frappe-bench
         run: bench --site test_site run-tests --lightmode --app trader_desk
+      - name: Run admin panel tests
+        working-directory: /home/runner/frappe-bench
+        run: bench --site test_site run-tests --lightmode --app kordalo_control
       - *benchlog
 
   server-tests-gate:

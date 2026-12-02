@@ -44,6 +44,7 @@ services:
         bench set-config -g redis_queue "redis://$$REDIS_QUEUE";
         bench set-config -g redis_socketio "redis://$$REDIS_QUEUE";
         bench set-config -gp socketio_port $$SOCKETIO_PORT;
+        bench set-config -gp workers '{"provision": {"timeout": 3600}}';
     environment:
       DB_HOST: db
       DB_PORT: "3306"
@@ -72,6 +73,14 @@ services:
     <<: *backend
     command: ["bench", "schedule"]
 
+  # Creates client sites for the admin panel (kordalo_control). The only service that gets the
+  # database root password; it runs nothing but jobs on its own "provision" queue.
+  provisioner:
+    <<: *backend
+    command: ["bench", "worker", "--queue", "provision"]
+    environment:
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+
   frontend:
     <<: *kordalo_image
     command: ["nginx-entrypoint.sh"]
@@ -87,6 +96,10 @@ services:
       UPSTREAM_REAL_IP_RECURSIVE: "off"
       PROXY_READ_TIMEOUT: "120"
       CLIENT_MAX_BODY_SIZE: 50m
+    networks:
+      default:
+        # Lets Caddy reach the admin site directly to ask whether a domain may get a certificate.
+        aliases: ["${ADMIN_DOMAIN:-admin.localhost}"]
     volumes:
       - sites:/home/frappe/frappe-bench/sites
       - logs:/home/frappe/frappe-bench/logs
@@ -103,6 +116,7 @@ services:
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
       SITE_DOMAINS: ${SITE_DOMAINS:?set SITE_DOMAINS in .env}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
