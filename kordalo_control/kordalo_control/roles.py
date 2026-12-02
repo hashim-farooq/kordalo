@@ -28,7 +28,7 @@ ROLE_PRESETS: dict[str, list[str]] = {
 		"Report Manager",
 	],
 	"Trader": ["Accounts User", "Sales User", "Purchase User", "Stock User"],
-	"Cashier": ["Sales User", "Accounts User", "Stock User"],
+	"Cashier": ["Sales User", "Stock User"],
 }
 
 PRESET_HELP = {

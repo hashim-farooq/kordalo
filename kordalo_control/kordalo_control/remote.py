@@ -106,11 +106,14 @@ def _set_password(email: str, password: str) -> None:
 	update_password(email, password, logout_all_sessions=True)
 
 
-TILL_DOCTYPES = ("POS Opening Entry", "POS Closing Entry")
+TILL_DOCTYPES = ("POS Opening Entry", "POS Closing Entry", "Sales Invoice")
 
 
 def allow_sales_users_to_run_the_till() -> None:
-	"""Kordalo only lets Sales Managers open and close the till; cashiers (Sales User) need to too."""
+	"""Let cashiers (Sales User) open and close the till and make its sales invoices.
+
+	Kordalo only allows Sales Managers and Accounts Users to do that by default.
+	"""
 	from frappe.permissions import add_permission, update_permission_property
 
 	for doctype in TILL_DOCTYPES:
