@@ -790,11 +790,9 @@ class TraderDesk {
 					fieldname: "unit",
 					label: __("Unit for goods sold by weight"),
 					fieldtype: "Select",
-					options: "Gram\nKg",
-					default: "Gram",
-					description: __(
-						"Use the unit the sheet's quantities and rates are in (the BDF sheet prices per gram)."
-					),
+					options: "Kg\nGram",
+					default: "Kg",
+					description: __("Use the unit the sheet's quantities and rates are in."),
 					change: () => content && preview(),
 				},
 				{

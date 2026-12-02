@@ -152,8 +152,8 @@ def _fractional(value) -> bool:
 
 
 def weight_uom(preferred: str | None = None) -> str | None:
-	"""A unit that allows fractions, for goods sold by weight. The BDF sheet prices per gram."""
-	for name in (preferred, "Gram", "Kg", "Kilogram"):
+	"""A unit that allows fractions, for goods sold by weight (Kg unless asked otherwise)."""
+	for name in (preferred, "Kg", "Kilogram", "Gram"):
 		if not name:
 			continue
 		if frappe.db.get_value("UOM", name, "must_be_whole_number") == 0:
