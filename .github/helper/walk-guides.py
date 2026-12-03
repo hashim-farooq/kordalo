@@ -54,8 +54,16 @@ def screen_ok(page) -> str | None:
 	return None
 
 
-def walk_menu(page, base: str, labels: list[str], docks: set[str]) -> str | None:
+def open_kordalo(page, base: str) -> None:
+	"""Apps screen -> the Kordalo tile, which fills the left column with its icons (as a person would)."""
 	page.goto(base + "/desk", wait_until="networkidle")
+	page.get_by_text("Kordalo", exact=True).first.click()
+	page.wait_for_load_state("networkidle")
+	page.wait_for_timeout(500)
+
+
+def walk_menu(page, base: str, labels: list[str], docks: set[str]) -> str | None:
+	open_kordalo(page, base)
 	icon = page.locator(f'button.dock-item[aria-label="{labels[0]}"]')
 	if not icon.count():
 		return f"no {labels[0]!r} icon in the left column"
@@ -89,7 +97,7 @@ def main() -> int:
 		if not login.ok:
 			print(f"login failed: HTTP {login.status}")
 			return 1
-		page.goto(base + "/desk", wait_until="networkidle")
+		open_kordalo(page, base)
 		docks = {
 			page.locator("button.dock-item").nth(i).get_attribute("aria-label") or ""
 			for i in range(page.locator("button.dock-item").count())
@@ -130,7 +138,13 @@ def main() -> int:
 			if missing:
 				failures.append(name)
 		browser.close()
-	print(f"{checked} paths clicked through, {len(failures)} failed")
+	menu_checked = checked - len(trader)
+	print(
+		f"{checked} paths clicked through ({menu_checked} menu, {len(trader)} Trader Desk), {len(failures)} failed"
+	)
+	if menu_checked < 30:
+		print("FAIL: too few menu paths were clicked; the walk did not reach Kordalo's left column")
+		return 1
 	return 1 if failures else 0
 
 
