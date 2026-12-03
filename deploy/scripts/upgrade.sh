@@ -8,6 +8,11 @@ NEW="${1:?usage: upgrade.sh <release tag, e.g. v1.2.0>}"
 OLD="$KORDALO_VERSION"
 ensure_admin_domain
 
+# Make sure the shared settings file is valid before anything runs bench (the backup does): the
+# configurator rebuilds it from .env if it is empty or broken.
+echo "==> Checking shared settings"
+docker compose run --rm --no-deps configurator
+
 echo "==> Safety backup before upgrading $OLD -> $NEW"
 if [ -n "${RESTIC_REPOSITORY:-}" ]; then bash scripts/backup.sh
 else for s in $(list_sites); do bench --site "$s" backup; done; fi
