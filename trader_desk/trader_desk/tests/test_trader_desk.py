@@ -540,3 +540,21 @@ class TestSettingsApi(TraderDeskTestCase):
 		context = api.get_context(COMPANY)
 		self.assertEqual(context["settings"]["can_post_stock"], 1)
 		self.assertIn("average_costing", context["settings"])
+
+
+class TestAppsScreen(IntegrationTestCase):
+	def test_trader_desk_tile_only_for_people_who_can_open_it(self):
+		from unittest.mock import patch
+
+		from trader_desk.install import can_use_trader_desk
+
+		cases = {
+			("Accounts User",): True,
+			("Accounts Manager", "Stock User"): True,
+			("System Manager",): True,
+			("Sales User", "Stock User"): False,  # Cashier preset
+			(): False,
+		}
+		for roles, expected in cases.items():
+			with self.subTest(roles=roles), patch("frappe.get_roles", return_value=list(roles)):
+				self.assertEqual(can_use_trader_desk(), expected)

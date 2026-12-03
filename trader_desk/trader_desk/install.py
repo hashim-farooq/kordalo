@@ -30,3 +30,11 @@ def after_install():
 	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
 	frappe.clear_cache(doctype="Warehouse")
 	frappe.clear_cache(doctype="Employee")
+
+
+TRADER_DESK_ROLES = {"System Manager", "Accounts User", "Accounts Manager"}
+
+
+def can_use_trader_desk() -> bool:
+	"""Whether the Trader Desk tile belongs on this person's apps screen (same roles as the page)."""
+	return bool(TRADER_DESK_ROLES.intersection(frappe.get_roles()))
