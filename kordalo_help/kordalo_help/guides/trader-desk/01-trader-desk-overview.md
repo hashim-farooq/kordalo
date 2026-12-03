@@ -8,7 +8,7 @@ keywords: [trader desk, dashboard, not permitted, tile missing, access, ijazat, 
 
 # Trader Desk Overview
 
-**Where:** Apps screen → **Trader Desk** (address ending in `/desk/trader-desk`).
+**Where:** Apps screen → **Trader Desk**, or inside Kordalo click **Trader Desk** in the column of icons on the left (address ending in `/desk/trader-desk`).
 
 ## What Trader Desk is for
 

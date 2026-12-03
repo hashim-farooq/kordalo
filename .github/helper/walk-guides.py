@@ -111,10 +111,20 @@ def main() -> int:
 		}
 		print(f"left column: {', '.join(sorted(d for d in docks if d))}")
 		areas = docks - {"Notifications", "Search", "User Menu", ""}
-		expected = {"Setup", "Accounts", "Selling", "Buying", "Stock"}
+		expected = {"Setup", "Accounts", "Selling", "Buying", "Stock", "Trader Desk"}
 		if areas != expected:
 			print(f"FAIL left column shows {sorted(areas)}, expected only {sorted(expected)}")
 			failures.append("left column")
+
+		# Trader Desk is also an icon in Kordalo's left column, and it opens Trader Desk.
+		try:
+			open_kordalo(page, base)
+			page.locator('button.dock-item[aria-label="Trader Desk"]').first.click()
+			page.wait_for_url(re.compile(r"/trader-desk"), timeout=15_000)
+			print("ok   left column → Trader Desk opens Trader Desk")
+		except PlaywrightTimeout:
+			print(f"FAIL left column Trader Desk icon did not open Trader Desk (at {page.url})")
+			failures.append("trader desk icon")
 
 		# The Help tab is on every desk screen and opens the assistant panel there.
 		# ... and tells the assistant which screen you are on.
@@ -164,9 +174,13 @@ def main() -> int:
 			missing = [label for label in labels if label not in body]
 			# Labels inside dialogs (opened by a button) are only checked when a tab is clicked first.
 			for label in list(missing):
-				tab = page.get_by_text(labels[0], exact=True)
+				# Only what is visible on the page: the left column also has labels like "Setup".
+				tab = page.get_by_text(labels[0], exact=True).locator("visible=true")
 				if tab.count():
-					tab.first.click()
+					try:
+						tab.first.click(timeout=10_000)
+					except PlaywrightTimeout:
+						continue
 					page.wait_for_timeout(800)
 					if label in page.locator("body").inner_text():
 						missing.remove(label)
