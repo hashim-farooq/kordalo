@@ -1,0 +1,127 @@
+/* The "Help" tab on every desk screen, and its side panel. */
+.kh-tab {
+	position: fixed;
+	right: 0;
+	top: 50%;
+	transform: translateY(-50%) rotate(-90deg);
+	transform-origin: right bottom;
+	z-index: 1030;
+	padding: 6px 14px;
+	border: 0;
+	border-radius: 8px 8px 0 0;
+	background: var(--primary, #2490ef);
+	color: #fff;
+	font-weight: 600;
+	box-shadow: var(--shadow-md, 0 2px 8px rgba(0, 0, 0, 0.15));
+	cursor: pointer;
+}
+.kh-panel {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 1040;
+	width: min(400px, 100vw);
+	display: flex;
+	flex-direction: column;
+	background: var(--card-bg, #fff);
+	color: var(--text-color);
+	border-left: 1px solid var(--border-color, #e5e5e5);
+	box-shadow: var(--shadow-lg, -4px 0 16px rgba(0, 0, 0, 0.12));
+}
+.kh-panel[hidden] {
+	display: none;
+}
+.kh-panel-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--border-color, #e5e5e5);
+}
+.kh-panel-screen {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--text-sm, 12px);
+	color: var(--text-muted);
+}
+.kh-panel-close {
+	border: 0;
+	background: none;
+	font-size: 20px;
+	line-height: 1;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+.kh-panel-log {
+	flex: 1;
+	overflow-y: auto;
+	padding: 14px;
+}
+.kh-panel-hint {
+	color: var(--text-muted);
+}
+.kh-bubble {
+	margin-bottom: 10px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	overflow-wrap: anywhere;
+}
+.kh-bubble p:last-child,
+.kh-bubble ol:last-child,
+.kh-bubble ul:last-child {
+	margin-bottom: 0;
+}
+.kh-user {
+	margin-left: 40px;
+	background: var(--control-bg, #f3f3f3);
+}
+.kh-bot {
+	margin-right: 10px;
+	background: var(--subtle-fg, #f8f8f8);
+	border: 1px solid var(--border-color, #eee);
+}
+.kh-error {
+	background: var(--bg-red, #fff0f0);
+	color: var(--text-on-red, #b52a2a);
+}
+.kh-muted {
+	color: var(--text-muted);
+}
+.kh-panel-sources {
+	margin-top: 8px;
+	font-size: var(--text-sm, 12px);
+	color: var(--text-muted);
+}
+.kh-panel-form {
+	padding: 10px 14px 14px;
+	border-top: 1px solid var(--border-color, #e5e5e5);
+}
+.kh-panel-form textarea {
+	width: 100%;
+	resize: vertical;
+	padding: 8px 10px;
+	border: 1px solid var(--border-color, #ddd);
+	border-radius: 8px;
+	background: var(--control-bg, #fff);
+	color: var(--text-color);
+}
+.kh-panel-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 8px;
+}
+.kh-panel-foot {
+	font-size: var(--text-sm, 12px);
+	color: var(--text-muted);
+}
+@media print {
+	.kh-tab,
+	.kh-panel {
+		display: none !important;
+	}
+}

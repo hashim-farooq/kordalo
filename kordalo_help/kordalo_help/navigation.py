@@ -21,11 +21,14 @@ TRADER_DESK_PATH = re.compile(r"Trader Desk\s*→\s*(.+?)(?:[.;]\s|$)")
 
 
 def dock() -> dict[str, str]:
-	"""Dock icon title -> sidebar name."""
-	items = frappe.get_all(
-		"Dock Item", filters={"parenttype": "Dock", "hidden": 0}, fields=["title", "link_to", "link_type"]
-	)
-	return {i.title: i.link_to for i in items if i.link_type == "Sidebar"}
+	"""What people see in Kordalo's left column: icon title -> sidebar name (hidden areas left out)."""
+	from frappe.desk.doctype.dock.dock import resolve_app_dock
+
+	return {
+		entry.get("title") or entry.get("link_to"): entry.get("link_to")
+		for entry in resolve_app_dock("kordalo")
+		if entry.get("link_type") == "Sidebar" and not entry.get("hidden")
+	}
 
 
 def sidebar(name: str) -> dict[str, set[str]]:

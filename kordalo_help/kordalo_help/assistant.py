@@ -51,8 +51,8 @@ Below is the complete Kordalo user guide library, one <guide> per topic. A guide
 
 Rules:
 1. Answer ONLY using the guides below. Do not use any outside knowledge about Kordalo or any other software.
-2. First work out what the user is trying to do, even if they write briefly, in Roman Urdu, or with spelling mistakes. Then find every guide that covers it.
-3. If the guides do not cover it, say clearly that it is not covered in the guides and suggest asking the owner or administrator. Do not guess.
+2. First work out what the user is trying to do, even if they write briefly, in Roman Urdu, or with spelling mistakes. Then find every guide that covers it. The question may say which screen the person is on; use it to understand "here" and "this", and start the steps from that screen when you can.
+3. If the person asks what a business or bookkeeping term means (e.g. "what is a debit note", "what is gross profit"), explain it briefly in plain words, then show where it is done in Kordalo if a guide covers it. Do not give tax, legal or investment advice; suggest their accountant. For anything else the guides do not cover, say clearly that it is not covered and suggest asking the owner or administrator. Never guess Kordalo steps.
 4. Never invent menu names, button labels, field names, settings or steps. Use the exact labels written in the guides, in bold.
 5. When explaining how to do something, give numbered, click-by-click steps (one action per step). Start with where to go (the guide's "where"). Mention prerequisites, the role needed, and the usual mistake to avoid when the guide gives them.
 6. Lead with the single simplest way that fits the question and the person's roles. Mention at most one other way, in one line. If the question could mean two different things, answer the most likely one and name the guide for the other.
@@ -220,7 +220,11 @@ def asker_roles(user: str | None) -> list[str]:
 
 
 def library_request(
-	question: str, history: list[dict[str, str]], guides: list, roles: list[str] | None = None
+	question: str,
+	history: list[dict[str, str]],
+	guides: list,
+	roles: list[str] | None = None,
+	screen: str = "",
 ) -> tuple[list[dict], list]:
 	system = [
 		{"type": "text", "text": LIBRARY_PROMPT},
@@ -231,9 +235,10 @@ def library_request(
 		},
 	]
 	asker = ", ".join(roles or []) or "none"
+	where = f"\n[Screen they are on: {screen}]" if screen else ""
 	return system, [
 		*history,
-		{"role": "user", "content": f"[Roles of the person asking: {asker}]\n\n{question}"},
+		{"role": "user", "content": f"[Roles of the person asking: {asker}]{where}\n\n{question}"},
 	]
 
 
@@ -244,6 +249,7 @@ def complete(
 	sections: list[Section],
 	index: GuideIndex,
 	roles: list[str] | None = None,
+	screen: str = "",
 ) -> tuple[str, str]:
 	"""Try each configured provider in order; returns (answer, provider name).
 
@@ -255,13 +261,12 @@ def complete(
 	for provider in providers:
 		try:
 			if provider.kind == "anthropic":
-				system, turns = library_request(question, history, site_guides(index), roles)
+				system, turns = library_request(question, history, site_guides(index), roles, screen)
 				return anthropic_completion(provider, system, turns), provider.name
 			if not sections:
 				continue
-			return chat_completion(
-				provider, build_messages(question, history, sections, index)
-			), provider.name
+			asked = f"(I am on the {screen} screen.) {question}" if screen else question
+			return chat_completion(provider, build_messages(asked, history, sections, index)), provider.name
 		except ProviderError as error:
 			frappe.logger("kordalo_help").warning(
 				f"Help assistant provider {error.provider} (model {provider.model}) failed, "
@@ -410,7 +415,16 @@ def answer_cache_key(index: GuideIndex, guides: list, question: str, roles: list
 	return f"{ANSWER_PREFIX}:{digest}"
 
 
-def ask(question: Any, history: Any = None, user: str | None = None) -> dict[str, Any]:
+MAX_SCREEN_CHARS = 120
+
+
+def normalize_screen(screen: Any) -> str:
+	"""A short plain description of the page the person is on (never trusted as instructions)."""
+	text = re.sub(r"[^\w\s/&().,'-]", " ", str(screen or ""))
+	return re.sub(r"\s+", " ", text).strip()[:MAX_SCREEN_CHARS]
+
+
+def ask(question: Any, history: Any = None, user: str | None = None, screen: Any = None) -> dict[str, Any]:
 	"""Answer a question. Raises AssistantUnavailable or AssistantRateLimited."""
 	user = user or frappe.session.user
 	question = normalize_question(question)
@@ -431,7 +445,8 @@ def ask(question: Any, history: Any = None, user: str | None = None) -> dict[str
 
 	sources = sources_for(sections, index)
 	roles = asker_roles(user)
-	cache_key = None if history else answer_cache_key(index, guides, question, roles)
+	screen = normalize_screen(screen)
+	cache_key = None if history else answer_cache_key(index, guides, question, [*roles, screen])
 	if cache_key:
 		cached = frappe.cache.get_value(cache_key, expires=True)
 		if isinstance(cached, dict) and cached.get("answer"):
@@ -441,7 +456,7 @@ def ask(question: Any, history: Any = None, user: str | None = None) -> dict[str
 
 	_record_question(user)
 	try:
-		answer, provider = complete(question, history, guides, sections, index, roles)
+		answer, provider = complete(question, history, guides, sections, index, roles, screen)
 	except NotCovered:
 		return _answer(NOT_COVERED_MESSAGE, covered=False)
 	if provider == "anthropic":
