@@ -1,10 +1,9 @@
 name: Upstream sync
 
-# Weekly: if the upstream engine published a newer v16 release, regenerate the
-# app from it with tools/rebrand and open a PR. CI then tests the PR like any other.
+# Manual only (Actions -> Upstream sync -> Run workflow): if the upstream engine published a newer
+# v16 release, regenerate the app from it with tools/rebrand and open a PR. CI then tests the PR
+# like any other. Kordalo does not take upstream updates automatically.
 on:
-  schedule:
-    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 permissions:
