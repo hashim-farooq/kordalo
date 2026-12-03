@@ -30,6 +30,23 @@ def after_install():
 	create_custom_fields(CUSTOM_FIELDS, ignore_validate=True)
 	frappe.clear_cache(doctype="Warehouse")
 	frappe.clear_cache(doctype="Employee")
+	show_in_left_column()
+
+
+def show_in_left_column() -> None:
+	"""Put the Trader Desk icon in Kordalo's left column, whatever order the apps were installed in.
+
+	If the Help app already saved the column's arrangement (it does when installed first), add the
+	Trader Desk area to it; then hide it from the people who can't open Trader Desk.
+	"""
+	if "kordalo_help" in frappe.get_installed_apps():
+		try:
+			from kordalo_help.desk import include_new_areas
+
+			include_new_areas()
+		except Exception:
+			frappe.log_error(title="Could not add Trader Desk to the left column")
+	sync_all_left_columns()
 
 
 TRADER_DESK_ROLES = {"System Manager", "Accounts User", "Accounts Manager"}

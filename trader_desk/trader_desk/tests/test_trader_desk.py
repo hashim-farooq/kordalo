@@ -617,3 +617,25 @@ class TestLeftColumn(IntegrationTestCase):
 		frappe.db.delete("Block Module", {"parent": cashier.name})
 		sync_all_left_columns()
 		self.assertTrue(frappe.db.exists("Block Module", {"parent": cashier.name, "module": MODULE}))
+
+
+class TestInstallOrder(IntegrationTestCase):
+	def test_icon_appears_when_help_saved_the_column_first(self):
+		"""A new client site installs Help (which saves the column) before Trader Desk."""
+		from frappe.desk.doctype.dock.dock import _save_layer, get_app_base, resolve_app_dock
+
+		from trader_desk.install import show_in_left_column
+
+		if "kordalo_help" not in frappe.get_installed_apps():
+			self.skipTest("needs the Help app")
+		rows = [
+			{f: e.get(f) for f in ("link_type", "link_to", "url")}
+			for e in get_app_base("kordalo")
+			if e.get("link_to") != "Trader Desk"
+		]
+		_save_layer("kordalo", rows, user=None, require_visible=False)
+		self.assertNotIn("Trader Desk", [e["link_to"] for e in resolve_app_dock("kordalo")])
+
+		show_in_left_column()
+		visible = [e["link_to"] for e in resolve_app_dock("kordalo") if not e.get("hidden")]
+		self.assertIn("Trader Desk", visible)
