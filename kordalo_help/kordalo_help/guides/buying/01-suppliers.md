@@ -16,7 +16,7 @@ keywords: [supplier, vendor, beopari, aarhti, party, new supplier, add supplier,
 2. Click **Add Supplier**. A quick-entry window opens.
 3. Type the **Supplier Name**.
 4. Set **Supplier Type**: **Company**, **Individual** or **Partnership**.
-5. Optionally fill **Primary Contact Details** (**First Name**, **Email Id**, **Mobile Number**) and **Primary Address Details** (**Address Line 1**, **City**, **Country**). If you type an address or city, **Country** becomes required.
+5. Optionally fill **Primary Contact Details** (**First Name**, **Email Id**, **Mobile Number**) and **Primary Address Details** (**Address Line 1**, **City**, **Country**). If you fill any one of **Address Line 1**, **City** or **Country**, the other two become required too; leave all three empty to skip the address.
 6. Click **Save**. Or click **Edit Full Form** to fill in more.
 
 **Supplier Name** and **Supplier Type** are the only required fields.

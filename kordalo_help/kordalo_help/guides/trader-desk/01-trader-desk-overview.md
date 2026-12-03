@@ -8,7 +8,7 @@ keywords: [trader desk, dashboard, not permitted, tile missing, access, ijazat, 
 
 # Trader Desk Overview
 
-**Where:** Apps screen → **Trader Desk** (address ending in `/app/trader-desk`).
+**Where:** Apps screen → **Trader Desk** (address ending in `/desk/trader-desk`).
 
 ## What Trader Desk is for
 

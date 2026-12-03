@@ -14,7 +14,7 @@ keywords: [accounts receivable, accounts payable, debtors, creditors, udhaar, ba
 
 1. Open **Accounts Receivable**.
 2. Check **Company** and **Report Date** (balances as at this date).
-3. Optionally choose a customer in **Party**.
+3. Optionally, for one customer: set **Party Type** to **Customer** first, then choose the customer in **Party** (the list stays empty until **Party Type** is set).
 
 Each unpaid invoice is listed with the invoice amount, paid amount, **outstanding** amount and how many days old it is, split into age columns (for example 0-30, 31-60 days). Use it as your collection (wasooli) list.
 
