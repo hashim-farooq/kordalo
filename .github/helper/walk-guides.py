@@ -174,9 +174,13 @@ def main() -> int:
 			missing = [label for label in labels if label not in body]
 			# Labels inside dialogs (opened by a button) are only checked when a tab is clicked first.
 			for label in list(missing):
-				tab = page.get_by_text(labels[0], exact=True)
+				# Only what is visible on the page: the left column also has labels like "Setup".
+				tab = page.get_by_text(labels[0], exact=True).locator("visible=true")
 				if tab.count():
-					tab.first.click()
+					try:
+						tab.first.click(timeout=10_000)
+					except PlaywrightTimeout:
+						continue
 					page.wait_for_timeout(800)
 					if label in page.locator("body").inner_text():
 						missing.remove(label)
