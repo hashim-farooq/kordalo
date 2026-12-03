@@ -17,12 +17,17 @@
 		if (view === "query-report") return `${__(name)} report`;
 		if (view === "Tree") return `${__(name)} tree`;
 		if (view === "point-of-sale") return "Point of Sale";
+		if (view === "help") return "Help";
 		if (view === "trader-desk") {
 			const tab = $(".td-tab.active, .nav-link.active").first().text().trim();
 			return tab ? `Trader Desk, ${tab} tab` : "Trader Desk";
 		}
-		if (view === "Workspaces" || !view) return "apps screen";
-		return (document.title || "").split("|")[0].trim();
+		if (view === "Workspaces") return name ? `${__(name)} area` : "apps screen";
+		// The router may not have resolved yet: fall back to the address, e.g. /desk/sales-invoice/new.
+		const path = location.pathname.replace(/^\/(desk|app)\/?/, "").replace(/\/$/, "");
+		if (!path) return "apps screen";
+		const words = path.split("/").map((part) => decodeURIComponent(part).replace(/-/g, " "));
+		return words[1] === "new" ? `${words[0]} form (new)` : words.join(" ");
 	}
 
 	class HelpWidget {
