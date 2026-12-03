@@ -20,7 +20,10 @@ def tls_allowed(domain: str | None = None) -> str:
 	"""
 	if not _from_private_network():
 		raise frappe.PermissionError
-	if not bench.site_exists((domain or "").strip().lower()):
+	from kordalo_control import domains
+
+	domain = (domain or "").strip().lower()
+	if not (bench.site_exists(domain) or domains.is_mapped(domain)):
 		raise frappe.DoesNotExistError
 	return "ok"
 
@@ -164,11 +167,17 @@ def refresh_site(name: str) -> dict:
 
 
 def refresh_all() -> None:
+	from kordalo_control import domains
+
 	for name in frappe.get_all(
 		"Client Site", filters={"status": ["in", ["Active", "Suspended"]]}, pluck="name"
 	):
 		try:
 			refresh_site(name)
+			doc = frappe.get_doc("Client Site", name)
+			if doc.custom_domains:
+				domains.refresh(doc)
+				doc.save(ignore_permissions=True)
 			frappe.db.commit()
 		except Exception:
 			frappe.db.rollback()
@@ -211,3 +220,86 @@ def role_presets() -> dict:
 	from kordalo_control.roles import PRESET_HELP
 
 	return PRESET_HELP
+
+
+# ---------------------------------------------------------------- custom domains
+
+
+def _set_host_name(doc, address: str) -> None:
+	"""The address the client site uses in links and emails."""
+	try:
+		bench.run(["--site", doc.domain, "set-config", "host_name", f"https://{address}"])
+	except bench.BenchError as error:
+		frappe.throw(_last_line(str(error)))
+
+
+@frappe.whitelist()
+def add_domain(site: str, domain: str, is_primary: int = 0) -> dict:
+	"""Add the client's own domain. It works as soon as its DNS points at this server."""
+	from kordalo_control import domains
+
+	doc = _site(site)
+	_require_active(doc)
+	domain = domains.validate(domain, doc.name)
+	if any(row.domain == domain for row in doc.custom_domains):
+		frappe.throw(_("{0} is already added.").format(domain))
+	if int(is_primary):
+		for row in doc.custom_domains:
+			row.is_primary = 0
+		_set_host_name(doc, domain)
+	doc.append(
+		"custom_domains",
+		{
+			"domain": domain,
+			"is_primary": int(is_primary),
+			"dns_status": domains.dns_status(domain),
+			"checked_on": now_datetime(),
+		},
+	)
+	doc.save()
+	domains.write_map()
+	return {"domain": domain, "points_here": domains.points_here(domain), "server_ip": domains.server_ip()}
+
+
+@frappe.whitelist()
+def remove_domain(site: str, domain: str) -> None:
+	from kordalo_control import domains
+
+	doc = _site(site)
+	row = next((r for r in doc.custom_domains if r.domain == domain), None)
+	if not row:
+		frappe.throw(_("{0} is not one of this site's domains.").format(domain))
+	if row.is_primary and bench.site_exists(doc.domain):
+		_set_host_name(doc, doc.domain)
+	doc.remove(row)
+	doc.save()
+	domains.write_map()
+
+
+@frappe.whitelist()
+def check_domains(site: str) -> list[dict]:
+	from kordalo_control import domains
+
+	doc = _site(site)
+	domains.refresh(doc)
+	doc.save()
+	return [{"domain": r.domain, "dns_status": r.dns_status} for r in doc.custom_domains]
+
+
+# ---------------------------------------------------------------- deleting a site
+
+
+@frappe.whitelist()
+def delete_site(site: str, confirm: str) -> None:
+	"""Delete a suspended client site: a final backup is taken and the site is moved to an archive."""
+	doc = _site(site)
+	if doc.status != "Suspended":
+		frappe.throw(_("Suspend the site first. Only a suspended site can be deleted."))
+	if (confirm or "").strip().lower() != doc.domain:
+		frappe.throw(_("Type {0} exactly to confirm.").format(doc.domain))
+	if doc.domain == frappe.local.site:
+		frappe.throw(_("The admin panel cannot delete itself."))
+	from kordalo_control.provision import enqueue_delete
+
+	doc.db_set("status", "Deleting")
+	enqueue_delete(doc.name)

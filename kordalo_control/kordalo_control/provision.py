@@ -39,6 +39,64 @@ def enqueue_provision(name: str) -> None:
 	)
 
 
+ARCHIVE_DIR = ".archived-sites"
+
+
+def enqueue_delete(name: str) -> None:
+	frappe.enqueue(
+		"kordalo_control.provision.delete_site",
+		queue=QUEUE,
+		timeout=3600,
+		name=name,
+		job_id=f"delete-site::{name}",
+		deduplicate=True,
+		enqueue_after_commit=True,
+	)
+
+
+def delete_site(name: str) -> None:
+	"""Back up and archive a client site, then remove its database. Runs on the provision queue."""
+	from kordalo_control import domains
+
+	doc = frappe.get_doc("Client Site", name)
+	if doc.status != "Deleting":
+		return
+	progress = Progress(name)
+	progress.step(f"Deleting {doc.domain}: taking a final backup, then archiving the site")
+	archive = os.path.join(bench.sites_path(), ARCHIVE_DIR)
+	try:
+		if bench.site_exists(doc.domain):
+			root_password = os.environ.get("DB_ROOT_PASSWORD")
+			if not root_password:
+				raise bench.BenchError(
+					"This worker has no database root password (the provisioner service does)."
+				)
+			bench.run(
+				[
+					"drop-site",
+					doc.domain,
+					"--db-root-username",
+					os.environ.get("DB_ROOT_USER") or "root",
+					"--db-root-password",
+					root_password,
+					"--archived-sites-path",
+					archive,
+				],
+				secrets=(root_password,),
+				timeout=3000,
+			)
+	except Exception as error:
+		frappe.db.rollback()
+		progress.step(f"FAILED: {str(error).strip() or error.__class__.__name__}", status="Suspended")
+		frappe.log_error(title=f"Deleting client site {name} failed")
+		return
+	frappe.db.set_value("Client Site", name, "deleted_on", now_datetime(), update_modified=False)
+	progress.step(
+		f"Deleted. Final backup and files are in sites/{ARCHIVE_DIR}/{doc.domain}", status="Deleted"
+	)
+	domains.write_map()
+
+
 def fiscal_year(start_month: str, today=None) -> tuple[str, str]:
 	today = getdate(today or nowdate())
 	month = MONTHS.index(start_month) + 1 if start_month in MONTHS else 1

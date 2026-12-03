@@ -32,5 +32,6 @@ for s in $(list_sites); do
   fi
 done
 create_admin_site
+set_admin_server_ip
 docker compose restart
 echo "Upgraded to $NEW. Rollback (if needed): restore the pre-upgrade backup with $OLD."

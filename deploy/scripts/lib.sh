@@ -59,3 +59,10 @@ create_admin_site() {
   bench --site "$ADMIN_DOMAIN" execute kordalo_control.install.complete_admin_setup
   bench --site "$ADMIN_DOMAIN" enable-scheduler
 }
+
+# Tells the admin panel this server's public address, so it can check a client's custom domain DNS.
+set_admin_server_ip() {
+  local ip
+  ip="$(getent ahostsv4 "$PRIMARY_DOMAIN" 2>/dev/null | awk 'NR==1{print $1}')" || ip=""
+  if [ -n "$ip" ]; then bench --site "$ADMIN_DOMAIN" set-config server_ip "$ip" >/dev/null || true; fi
+}
