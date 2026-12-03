@@ -7,6 +7,8 @@ frappe.listview_settings["Client Site"] = {
 			Active: "green",
 			Failed: "red",
 			Suspended: "gray",
+			Deleting: "orange",
+			Deleted: "darkgrey",
 		};
 		return [__(doc.status), colors[doc.status] || "gray", `status,=,${doc.status}`];
 	},

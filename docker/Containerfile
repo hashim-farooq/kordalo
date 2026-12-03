@@ -50,7 +50,10 @@ VOLUME ["/home/frappe/frappe-bench/sites", "/home/frappe/frappe-bench/logs"]
 USER root
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/start.sh /usr/local/bin/start.sh
-RUN chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/start.sh
+COPY docker/frontend.sh /usr/local/bin/kordalo-frontend.sh
+COPY docker/nginx-domains.conf /etc/nginx/conf.d/00-kordalo-domains.conf
+RUN chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/start.sh /usr/local/bin/kordalo-frontend.sh \
+    && chgrp 0 /etc/nginx/conf.d/00-kordalo-domains.conf && chmod g=u /etc/nginx/conf.d/00-kordalo-domains.conf
 USER frappe
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

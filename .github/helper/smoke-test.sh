@@ -97,4 +97,30 @@ ask() { docker run --rm --network kordalo_default curlimages/curl:8.10.1 -s -o /
 [ "$(ask "$CLIENT")" = 200 ] || fail "TLS ask refused $CLIENT"
 [ "$(ask nope.smoke.test)" != 200 ] || fail "TLS ask allowed an unknown domain"
 
+echo "--> admin panel: a client's own domain works within seconds"
+CUSTOM=shop-own-domain.test
+exec_admin execute kordalo_control.api.add_domain --kwargs "{\"site\": \"$CLIENT\", \"domain\": \"$CUSTOM\"}" >/dev/null \
+  || fail "could not add a custom domain"
+on_custom() { docker run --rm --network kordalo_default curlimages/curl:8.10.1 -fsS -H "Host: $CUSTOM" "$@"; }
+for _ in $(seq 1 12); do on_custom http://frontend:8080/api/method/ping 2>/dev/null | grep -q pong && break; sleep 5; done
+on_custom http://frontend:8080/api/method/ping | grep -q pong || fail "custom domain does not reach the client site"
+on_custom -X POST -H "Content-Type: application/json" -d '{"usr":"owner@example.com","pwd":"owner-password-1"}' \
+  http://frontend:8080/api/method/login | grep -q "Logged In" || fail "owner cannot log in through the custom domain"
+[ "$(ask "$CUSTOM")" = 200 ] || fail "TLS ask refused the custom domain"
+
+echo "--> admin panel: delete a client site (suspend, confirm, backup + archive)"
+exec_admin execute kordalo_control.api.set_suspended --kwargs "{\"site\": \"$CLIENT\", \"suspended\": 1}" >/dev/null || fail "suspend"
+exec_admin execute kordalo_control.api.delete_site --kwargs "{\"site\": \"$CLIENT\", \"confirm\": \"$CLIENT\"}" >/dev/null || fail "delete"
+status=""
+for _ in $(seq 1 60); do
+  status=$(exec_admin execute frappe.db.get_value --args "[\"Client Site\", \"$CLIENT\", \"status\"]" | tr -d '"')
+  case "$status" in Deleted|Suspended) break ;; esac
+  sleep 5
+done
+[ "$status" = Deleted ] || { exec_admin execute frappe.db.get_value --args "[\"Client Site\", \"$CLIENT\", \"provision_log\"]" || true; fail "delete ended as '$status'"; }
+docker compose exec -T backend test -d "sites/.archived-sites/$CLIENT" || fail "deleted site was not archived"
+docker compose exec -T backend test ! -e "sites/$CLIENT/site_config.json" || fail "deleted site still present"
+[ "$(ask "$CLIENT")" != 200 ] || fail "TLS ask still allows a deleted site"
+[ "$(ask "$CUSTOM")" != 200 ] || fail "TLS ask still allows a deleted site's custom domain"
+
 echo "Smoke test passed."

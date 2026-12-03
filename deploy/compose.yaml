@@ -90,13 +90,15 @@ services:
 
   frontend:
     <<: *kordalo_image
-    command: ["nginx-entrypoint.sh"]
+    # nginx, reloaded automatically when the admin panel changes client custom domains.
+    command: ["kordalo-frontend.sh"]
     depends_on: [backend, websocket]
     environment:
       BACKEND: backend:8000
       SOCKETIO: websocket:9000
-      # Pick the site from the requested domain -> one site per customer domain.
-      FRAPPE_SITE_NAME_HEADER: $$host
+      # Pick the site from the requested domain (one site per customer domain); a client's own
+      # domain is mapped to its site by sites/domains.map (docker/nginx-domains.conf).
+      FRAPPE_SITE_NAME_HEADER: $$kordalo_site
       # Only Caddy can reach the frontend (it publishes no ports), so trust its X-Forwarded-For.
       UPSTREAM_REAL_IP_ADDRESS: 0.0.0.0/0
       UPSTREAM_REAL_IP_HEADER: X-Forwarded-For

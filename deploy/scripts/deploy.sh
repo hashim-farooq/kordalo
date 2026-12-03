@@ -38,6 +38,7 @@ else
 fi
 
 create_admin_site
+set_admin_server_ip
 
 if [ -n "${RESTIC_REPOSITORY:-}" ]; then
   echo "==> Preparing off-site backup repository"

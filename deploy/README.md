@@ -80,6 +80,8 @@ tag ──► Release: build ► smoke test ► publish :v1.2.0 ► GitHub Relea
 | Change a setting/secret | Update it in GitHub, then redeploy the current version |
 | New customer site | Open the admin panel at **https://admin.kordalo.com** (Administrator / `ADMIN_PASSWORD`) → *Clients → + Add Client Site*: business name, web address, country, currency, financial year, Trader Desk / POS, and the owner's login. The site is created, set up and given HTTPS in about five minutes; the owner can log in straight away. Needs the wildcard `*` A record. Fallback without the panel: *Actions → New client site*. |
 | Client users | In the admin panel open the client → *Users → Add user* (Owner, Accountant, Trader or Cashier), *Reset password*, *Enable / disable*. *Site → Suspend* blocks a site without deleting anything. |
+| Client's own domain | Open the client → *Site → Add custom domain* (e.g. `buttdryfruits.pk`; add `www.` separately). The panel shows the DNS **A record** to create (pointing at this server). It works within seconds once DNS points here; HTTPS is issued on the first visit. *Make it the main address* makes links and emails use it. *Site → Check domains* re-checks DNS. |
+| Remove a client | Open the client → *Site → Suspend*, then *Site → Delete site* and type the address to confirm. A final backup is taken and the site (files + backup) moves to `sites/.archived-sites/` on the server; the database is removed. The record stays in the panel as *Deleted*. |
 | Logs / status | `ssh kordalo` → `cd ~/kordalo-deploy && docker compose ps` / `docker compose logs -f backend` |
 | Disaster recovery | New server (steps 3–4) → `DEPLOY_HOST` = new IP → `ssh kordalo` → `bash ~/kordalo-deploy/scripts/restore.sh` after one deploy run |
 

@@ -50,3 +50,7 @@ class ClientSite(Document):
 			from kordalo_control.provision import enqueue_provision
 
 			enqueue_provision(self.name)
+
+	def on_trash(self):
+		if self.status not in ("Deleted", "Failed") and site_exists(self.domain):
+			frappe.throw(_("Delete the site from its Site menu first; this record keeps its history."))
