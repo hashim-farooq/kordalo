@@ -16,9 +16,9 @@ Trader Desk is one page for a trader's daily work: buying goods, selling goods, 
 
 ## Who can open Trader Desk
 
-The **Trader Desk** tile shows on the apps screen for every office user, but to open it you need one of these roles: **Accounts User**, **Accounts Manager** or **System Manager**. Without one, clicking the tile gives a **Not permitted** message. The Owner, Accountant and Trader user presets all include Accounts User. The Cashier preset does not: cashiers use the till (Point of Sale) instead.
+You need one of these roles: **Accounts User**, **Accounts Manager** or **System Manager**. Only people with one of them see the **Trader Desk** tile on the apps screen. The Owner, Accountant and Trader user presets all include Accounts User. The Cashier preset does not: cashiers use the till (Point of Sale) instead.
 
-If there is no **Trader Desk** tile at all, Trader Desk is not installed on your site; roles do not hide the tile.
+If the **Trader Desk** tile is missing, you don't have one of those roles (ask the owner), or Trader Desk is not installed on your site.
 
 The **Today** and **Stock & Profit** tabs also need the **Stock User** role (Accounts Managers do not need it), because they read the stock ledger.
 

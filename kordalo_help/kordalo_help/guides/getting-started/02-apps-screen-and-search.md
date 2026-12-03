@@ -11,16 +11,14 @@ keywords: [apps screen, tile missing, not permitted, trader desk tile, desk, hom
 
 ## The apps screen
 
-After logging in you see the apps screen. Every office user sees the same tiles:
+After logging in you see the apps screen. You only see the tiles you can use:
 
 - **Kordalo**: the full system: accounts, selling, buying, stock, setup and reports.
-- **Trader Desk** (if installed): quick purchases, quick sales, supplier balances, stock and profit, expenses and daily wages, all on one page.
+- **Trader Desk**: quick purchases, quick sales, supplier balances, stock and profit, expenses and daily wages, all on one page. Shown to people with the **Accounts User**, **Accounts Manager** or **System Manager** role (the Owner, Accountant and Trader logins). Cashiers don't see it; they use the Point of Sale (Kordalo → **Selling** → **POS**).
 - **Help**: these guides and the help assistant.
+- **Framework**: technical settings. Shown only to a **System Manager** (the Owner login).
 
-Click a tile to open it. A tile showing does not mean you can use that app:
-
-- Opening **Trader Desk** without the **Accounts User** or **Accounts Manager** role gives a **Not permitted** message. Cashiers use the Point of Sale instead (Kordalo → **Selling** → **POS**). To use Trader Desk, ask a user with the System Manager role to add the role (see *Adding Users and Roles*).
-- If the **Trader Desk** tile is missing, Trader Desk is not installed on your site. Roles do not hide it.
+If a tile you need is missing, ask a user with the System Manager role to add the role (see *Adding Users and Roles*).
 
 To come back to the apps screen from anywhere, click the logo at the top of the left column of icons (its tooltip says **All apps**), or go to your Kordalo address ending in `/desk` (for example `https://yourshop.kordalo.com/desk`).
 

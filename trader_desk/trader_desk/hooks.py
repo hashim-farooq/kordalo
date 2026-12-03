@@ -13,6 +13,8 @@ add_to_apps_screen = [
 		"logo": "/assets/kordalo/images/kordalo-logo.svg",
 		"title": app_title,
 		"route": "/app/trader-desk",
+		# Only shown to people who can open it (cashiers use the Point of Sale instead).
+		"has_permission": "trader_desk.install.can_use_trader_desk",
 	}
 ]
 
