@@ -43,4 +43,5 @@ docker compose restart
 # Each release image is several GB; old ones are never used again and filled the disk once.
 docker image prune -af >/dev/null 2>&1 || true
 df -h / | tail -1 | awk '{print "==> Disk after cleanup: " $3 " used of " $2 " (" $5 ")"}'
+warn_if_disk_full
 echo "Upgraded to $NEW. Rollback (if needed): restore the pre-upgrade backup with $OLD."

@@ -1,0 +1,58 @@
+name: Server repair
+
+# Emergency button: Actions -> Server repair -> Run workflow. Brings the running version back in a
+# couple of minutes without building or deploying anything new: frees disk (unused images only),
+# rebuilds the shared settings file if it is broken, restarts every service and checks each site.
+# Uses the production environment, so it needs the same approval as a deploy.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repair:
+    name: Repair the server
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency: production
+    timeout-minutes: 20
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: SSH setup
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else ssh-keyscan -t ed25519 "$HOST" > ~/.ssh/known_hosts; fi
+          printf 'Host prod\n  HostName %s\n  User kordalo\n  ConnectTimeout 20\n' "$HOST" > ~/.ssh/config
+          ssh prod true
+
+      - name: Free space for the repair kit
+        # The upload below needs room; on a full disk even that fails.
+        run: ssh prod 'docker image prune -af >/dev/null 2>&1; df -h / | tail -1'
+
+      - name: Upload the current repair kit
+        run: |
+          scp -q deploy/compose.yaml deploy/Caddyfile prod:kordalo-deploy/
+          scp -q deploy/scripts/*.sh prod:kordalo-deploy/scripts/
+
+      - name: Repair
+        run: ssh prod 'bash ~/kordalo-deploy/scripts/repair.sh'
+
+      - name: Check the sites from outside
+        env:
+          DOMAIN: ${{ vars.PRIMARY_DOMAIN }}
+        run: |
+          base="${DOMAIN#*.}"
+          for h in "$DOMAIN" "admin.$base"; do
+            for _ in $(seq 1 12); do curl -fsS "https://$h/api/method/ping" | grep -q pong && break; sleep 10; done
+            if curl -fsS "https://$h/api/method/ping" | grep -q pong; then echo "ok   $h"
+            else echo "::error::$h is not answering"; exit 1; fi
+          done
