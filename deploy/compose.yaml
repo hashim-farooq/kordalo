@@ -35,8 +35,19 @@ services:
     <<: *kordalo_image
     restart: on-failure
     entrypoint: ["bash", "-c"]
+    # Rebuilds sites/common_site_config.json from .env on every start. If the file is ever empty
+    # or broken, it is set aside and rebuilt instead of every site failing with 502. Any failed
+    # step fails the configurator, so the other services never start on a bad config.
     command:
       - >
+        set -e;
+        CHECK="import json, sys; json.load(open(sys.argv[1]))";
+        CONF=sites/common_site_config.json;
+        if ! ./env/bin/python -c "$$CHECK" "$$CONF" 2>/dev/null; then
+          if [ -e "$$CONF" ]; then cp "$$CONF" "$$CONF.broken.$$(date +%s)"; fi;
+          echo "{}" > "$$CONF";
+          echo "common_site_config.json was empty or broken; rebuilt from .env";
+        fi;
         ls -1 apps > sites/apps.txt;
         bench set-config -g db_host $$DB_HOST;
         bench set-config -gp db_port $$DB_PORT;
@@ -48,6 +59,7 @@ services:
         if [ -n "$$ANTHROPIC_API_KEY" ]; then bench set-config -g anthropic_api_key "$$ANTHROPIC_API_KEY"; fi;
         if [ -n "$$GROQ_API_KEY" ]; then bench set-config -g groq_api_key "$$GROQ_API_KEY"; fi;
         if [ -n "$$OPENROUTER_API_KEY" ]; then bench set-config -g openrouter_api_key "$$OPENROUTER_API_KEY"; fi;
+        ./env/bin/python -c "$$CHECK" "$$CONF";
     environment:
       DB_HOST: db
       DB_PORT: "3306"
