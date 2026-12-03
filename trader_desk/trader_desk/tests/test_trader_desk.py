@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, flt, getdate, today
@@ -558,3 +560,60 @@ class TestAppsScreen(IntegrationTestCase):
 		for roles, expected in cases.items():
 			with self.subTest(roles=roles), patch("frappe.get_roles", return_value=list(roles)):
 				self.assertEqual(can_use_trader_desk(), expected)
+
+
+class TestLeftColumn(IntegrationTestCase):
+	"""Trader Desk sits in Kordalo's left column, only for people who can open it."""
+
+	USERS: ClassVar[dict[str, list[str]]] = {
+		"kc-td-trader@example.com": ["Accounts User", "Sales User"],
+		"kc-td-cashier@example.com": ["Sales User", "Stock User"],
+	}
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		for email in self.USERS:
+			if frappe.db.exists("User", email):
+				frappe.delete_doc("User", email, force=True)
+
+	def make(self, email, roles):
+		user = frappe.get_doc(
+			{"doctype": "User", "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
+		)
+		user.append_roles(*roles)
+		user.insert(ignore_permissions=True)
+		return user
+
+	def visible_areas(self, email):
+		from frappe.desk.doctype.dock.dock import resolve_app_dock
+
+		frappe.set_user(email)
+		try:
+			return [e.get("link_to") for e in resolve_app_dock("kordalo") if not e.get("hidden")]
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_trader_sees_the_icon_and_cashier_does_not(self):
+		from kordalo_help import desk
+
+		desk.include_new_areas()
+		trader = self.make("kc-td-trader@example.com", self.USERS["kc-td-trader@example.com"])
+		cashier = self.make("kc-td-cashier@example.com", self.USERS["kc-td-cashier@example.com"])
+		self.assertNotIn("Trader Desk", [r.module for r in trader.block_modules])
+		self.assertIn("Trader Desk", [r.module for r in cashier.block_modules])
+		self.assertIn("Trader Desk", self.visible_areas(trader.name))
+		self.assertNotIn("Trader Desk", self.visible_areas(cashier.name))
+
+		# Giving the cashier Accounts User brings the icon back.
+		cashier.reload()
+		cashier.append_roles("Accounts User")
+		cashier.save(ignore_permissions=True)
+		self.assertNotIn("Trader Desk", [r.module for r in cashier.block_modules])
+
+	def test_existing_users_are_fixed_on_update(self):
+		from trader_desk.install import MODULE, sync_all_left_columns
+
+		cashier = self.make("kc-td-cashier@example.com", self.USERS["kc-td-cashier@example.com"])
+		frappe.db.delete("Block Module", {"parent": cashier.name})
+		sync_all_left_columns()
+		self.assertTrue(frappe.db.exists("Block Module", {"parent": cashier.name, "module": MODULE}))

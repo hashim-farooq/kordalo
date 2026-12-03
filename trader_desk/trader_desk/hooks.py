@@ -19,8 +19,10 @@ add_to_apps_screen = [
 ]
 
 after_install = "trader_desk.install.after_install"
-after_migrate = "trader_desk.install.after_install"
+after_migrate = ["trader_desk.install.after_install", "trader_desk.install.sync_all_left_columns"]
 
 doc_events = {
 	"Journal Entry": {"on_cancel": "trader_desk.journal.forget_cancelled_journal"},
+	# The Trader Desk icon in Kordalo's left column only for people who can open it.
+	"User": {"validate": "trader_desk.install.sync_left_column"},
 }
