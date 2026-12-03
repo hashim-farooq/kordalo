@@ -35,4 +35,7 @@ done
 create_admin_site
 set_admin_server_ip
 docker compose restart
+# Each release image is several GB; old ones are never used again and filled the disk once.
+docker image prune -af >/dev/null 2>&1 || true
+df -h / | tail -1 | awk '{print "==> Disk after cleanup: " $3 " used of " $2 " (" $5 ")"}'
 echo "Upgraded to $NEW. Rollback (if needed): restore the pre-upgrade backup with $OLD."

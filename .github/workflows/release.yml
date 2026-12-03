@@ -106,6 +106,12 @@ jobs:
           for i in $(seq 1 30); do ssh prod true && break; sleep 10; done
           ssh prod 'cloud-init status --wait >/dev/null || true; docker --version'
 
+      - name: Free disk space on the server
+        # Every release pulls a new multi-GB image; old ones are never used again. Images that
+        # running containers use are kept (prune only removes unused ones).
+        run: |
+          ssh prod 'df -h / | tail -1; docker image prune -af | tail -1; docker builder prune -af | tail -1; df -h / | tail -1'
+
       - name: Upload deploy kit and settings
         env:
           ACME_EMAIL: ${{ secrets.ACME_EMAIL }}
