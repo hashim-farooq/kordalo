@@ -66,3 +66,12 @@ set_admin_server_ip() {
   ip="$(getent ahostsv4 "$PRIMARY_DOMAIN" 2>/dev/null | awk 'NR==1{print $1}')" || ip=""
   if [ -n "$ip" ]; then bench --site "$ADMIN_DOMAIN" set-config server_ip "$ip" >/dev/null || true; fi
 }
+
+# Raises a warning (shown on the GitHub run when called from a workflow) above 80% disk use.
+warn_if_disk_full() {
+  local used
+  used="$(df --output=pcent / 2>/dev/null | tail -1 | tr -dc 0-9)" || used=0
+  if [ "${used:-0}" -ge 80 ]; then
+    echo "::warning::The server disk is ${used}% full. Old backups (sites/*/private/backups, sites/.archived-sites) may need clearing, or the disk resizing."
+  fi
+}
