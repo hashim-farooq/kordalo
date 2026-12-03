@@ -17,6 +17,7 @@ if ! docker compose pull; then
   set_env KORDALO_VERSION "$OLD"; echo "Image $NEW not found; nothing changed." >&2; exit 1
 fi
 docker compose up -d
+df -h / | tail -1 | awk '{print "==> Disk: " $3 " used of " $2 " (" $5 ")"}'
 
 for s in $(list_sites); do
   echo "==> Migrating $s"
