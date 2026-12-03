@@ -15,3 +15,10 @@ add_to_apps_screen = [
 		"route": "/app/help",
 	}
 ]
+
+after_install = "kordalo_help.desk.after_migrate"
+after_migrate = "kordalo_help.desk.after_migrate"
+
+# The "Ask" button on every desk screen.
+app_include_js = ["/assets/kordalo_help/js/help_widget.js"]
+app_include_css = ["/assets/kordalo_help/css/help_widget.css"]

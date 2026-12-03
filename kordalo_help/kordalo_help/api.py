@@ -90,11 +90,14 @@ def status() -> dict[str, Any]:
 
 
 @frappe.whitelist(methods=["POST"])
-def ask(question: str | None = None, history: Any = None) -> dict[str, Any]:
-	"""Ask the assistant. Errors come back as `error` ("unavailable" or "rate_limited") with a message."""
+def ask(question: str | None = None, history: Any = None, screen: str | None = None) -> dict[str, Any]:
+	"""Ask the assistant. Errors come back as `error` ("unavailable" or "rate_limited") with a message.
+
+	`screen` is the page the person is on (e.g. "Sales Invoice form"), sent by the Ask button.
+	"""
 	_require_login()
 	try:
-		result = assistant.ask(question, history)
+		result = assistant.ask(question, history, screen=screen)
 		result["answer_html"] = markdown_to_safe_html(result["answer"])
 		result["error"] = None
 	except assistant.AssistantUnavailable as error:

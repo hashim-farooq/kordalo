@@ -110,6 +110,35 @@ def main() -> int:
 			for i in range(page.locator("button.dock-item").count())
 		}
 		print(f"left column: {', '.join(sorted(d for d in docks if d))}")
+		areas = docks - {"Notifications", "Search", "User Menu", ""}
+		expected = {"Setup", "Accounts", "Selling", "Buying", "Stock"}
+		if areas != expected:
+			print(f"FAIL left column shows {sorted(areas)}, expected only {sorted(expected)}")
+			failures.append("left column")
+
+		# The Help tab is on every desk screen and opens the assistant panel there.
+		# ... and tells the assistant which screen you are on.
+		for path, expected_screen in (
+			("/desk/sales-invoice/new", "sales invoice"),
+			("/desk/trader-desk", "trader desk"),
+			("/desk/stock", "stock"),
+		):
+			page.goto(base + path, wait_until="domcontentloaded")
+			try:
+				page.locator("button.kh-tab").wait_for(timeout=15_000)
+				settle(page)
+				page.locator("button.kh-tab").click()
+				page.locator(".kh-panel:not([hidden]) textarea").wait_for(timeout=5_000)
+				screen = page.locator(".kh-panel-screen").inner_text()
+				if expected_screen not in screen.lower():
+					print(f"FAIL Help tab on {path} thinks the screen is {screen!r}")
+					failures.append(f"help screen {path}")
+				else:
+					print(f"ok   Help tab on {path} (screen: {screen})")
+				page.locator(".kh-panel-close").click()
+			except PlaywrightTimeout:
+				print(f"FAIL Help tab missing or not opening on {path}")
+				failures.append(f"help tab {path}")
 
 		for name, labels in menu:
 			if labels[0] not in docks:

@@ -28,7 +28,7 @@ To come back to the apps screen from anywhere, click the logo at the top of the 
 
 Inside **Kordalo** there are two parts on the left:
 
-1. **A narrow column of icons** (the dock). Each icon is one area. Point at an icon to see its name: **Setup**, **Accounts**, **Selling**, **Buying**, **Stock**, **Manufacturing**, **Projects**, **Assets**, **Quality** and **Portal**. Click one to switch area. If you do not see the column, move the pointer to the very left edge of the window and it slides out (this is the **Floating** dock setting under user menu → **Settings** → **Appearance**). You can also click the area name at the top of the sidebar and pick from **Modules**.
+1. **A narrow column of icons** (the dock). Each icon is one area. Point at an icon to see its name: **Setup**, **Accounts**, **Selling**, **Buying** and **Stock**. (Areas a trading business doesn't use, such as Manufacturing and Projects, are hidden.) Click one to switch area. If you do not see the column, move the pointer to the very left edge of the window and it slides out (this is the **Floating** dock setting under user menu → **Settings** → **Appearance**). You can also click the area name at the top of the sidebar and pick from **Modules**.
 2. **The sidebar** next to it, listing the pages of that area. Extra links sit under headings (such as **Reports** or **Setup**) that you click to open.
 
 What the main areas contain:
