@@ -54,12 +54,19 @@ def screen_ok(page) -> str | None:
 	return None
 
 
+def settle(page) -> None:
+	"""Wait for the screen, not for network idle: reports and the till keep a live connection open."""
+	page.wait_for_load_state("domcontentloaded")
+	page.wait_for_timeout(1200)
+
+
 def open_kordalo(page, base: str) -> None:
 	"""Apps screen -> the Kordalo tile, which fills the left column with its icons (as a person would)."""
-	page.goto(base + "/desk", wait_until="networkidle")
+	page.goto(base + "/desk", wait_until="domcontentloaded")
 	page.get_by_text("Kordalo", exact=True).first.click()
-	page.wait_for_load_state("networkidle")
-	page.wait_for_timeout(500)
+	page.locator(
+		"button.dock-item[aria-label='Selling'], button.dock-item[aria-label='Accounts']"
+	).first.wait_for(timeout=20_000)
 
 
 def walk_menu(page, base: str, labels: list[str], docks: set[str]) -> str | None:
@@ -68,14 +75,14 @@ def walk_menu(page, base: str, labels: list[str], docks: set[str]) -> str | None
 	if not icon.count():
 		return f"no {labels[0]!r} icon in the left column"
 	icon.first.click()
-	page.wait_for_load_state("networkidle")
+	settle(page)
 	for label in labels[1:3]:
 		item = page.locator(".sidebar-item-label", has_text=re.compile(rf"^\s*{re.escape(label)}\s*$"))
 		if not item.count():
 			return f"no {label!r} in the sidebar after {' → '.join(labels[: labels.index(label)])}"
 		before = page.url
 		item.first.click()
-		page.wait_for_load_state("networkidle")
+		settle(page)
 		if page.url != before:
 			break  # opened a screen; later steps are buttons on that screen
 	return screen_ok(page)
@@ -108,16 +115,19 @@ def main() -> int:
 			if labels[0] not in docks:
 				continue  # not a menu path (e.g. a field or button name)
 			checked += 1
-			try:
-				error = walk_menu(page, base, labels, docks)
-			except PlaywrightTimeout:
-				error = "timed out"
+			error = "timed out"
+			for _attempt in range(2):  # one retry: a slow first load is not a wrong path
+				try:
+					error = walk_menu(page, base, labels, docks)
+					break
+				except PlaywrightTimeout:
+					error = "timed out"
 			status = "ok  " if not error else "FAIL"
 			print(f"{status} {name}: {' → '.join(labels)}{'' if not error else '  -- ' + error}")
 			if error:
 				failures.append(name)
 
-		page.goto(base + "/desk/trader-desk", wait_until="networkidle")
+		page.goto(base + "/desk/trader-desk", wait_until="domcontentloaded")
 		page.wait_for_timeout(1500)
 		body = page.locator("body").inner_text()
 		for name, labels in trader:
