@@ -26,7 +26,7 @@ jobs:
       HOST: ${{ vars.DEPLOY_HOST }}
       SUBDOMAIN: ${{ inputs.subdomain }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Check the name and DNS
         run: |
