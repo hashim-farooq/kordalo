@@ -115,6 +115,9 @@ services:
       UPSTREAM_REAL_IP_ADDRESS: 0.0.0.0/0
       UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
       UPSTREAM_REAL_IP_RECURSIVE: "off"
+      # Caddy ends HTTPS and says so in X-Forwarded-Proto. Without trusting it, nginx compares the
+      # browser's https:// origin with plain http and rejects every Socket.IO connection (403).
+      TRUST_UPSTREAM_FORWARDED_PROTO: "on"
       PROXY_READ_TIMEOUT: "120"
       CLIENT_MAX_BODY_SIZE: 50m
     networks:

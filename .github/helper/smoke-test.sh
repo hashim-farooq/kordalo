@@ -49,6 +49,13 @@ docker compose exec -T backend bench --site "$SITE" list-apps | grep -q kordalo_
 echo "--> login API"
 fetch -X POST -H "Content-Type: application/json" \
   -d '{"usr":"Administrator","pwd":"ci-admin-password"}' http://frontend:8080/api/method/login | grep -q "Logged In" || fail "login"
+echo "--> live updates: Socket.IO accepts the site's own HTTPS origin (as Caddy forwards it), not others"
+socketio() {
+  docker run --rm --network kordalo_default curlimages/curl:8.10.1 -s -o /dev/null -w "%{http_code}" \
+    -H "Host: $SITE" -H "X-Forwarded-Proto: https" -H "Origin: $1" "http://frontend:8080/socket.io/?EIO=4&transport=polling"
+}
+code=$(socketio "https://$SITE"); [ "$code" = 200 ] || fail "Socket.IO rejects the site's own HTTPS origin (HTTP $code)"
+code=$(socketio "https://elsewhere.example"); [ "$code" = 403 ] || fail "Socket.IO accepts a foreign origin (HTTP $code)"
 echo "--> setup wizard registered for kordalo (patch_frappe.py)"
 docker compose exec -T backend bench --site "$SITE" execute frappe.db.get_value \
   --args '["Installed Application", {"app_name": "kordalo"}, "has_setup_wizard"]' | grep -qx 1 || fail "kordalo has no setup wizard"
