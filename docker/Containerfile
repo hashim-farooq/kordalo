@@ -51,9 +51,11 @@ USER root
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY docker/start.sh /usr/local/bin/start.sh
 COPY docker/frontend.sh /usr/local/bin/kordalo-frontend.sh
-COPY docker/nginx-domains.conf /etc/nginx/conf.d/00-kordalo-domains.conf
+# Loaded after the base image's frappe.conf: that file sets map_hash_bucket_size, which nginx
+# rejects as a duplicate once any map (like ours) has been read before it.
+COPY docker/nginx-domains.conf /etc/nginx/conf.d/zz-kordalo-domains.conf
 RUN chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/start.sh /usr/local/bin/kordalo-frontend.sh \
-    && chgrp 0 /etc/nginx/conf.d/00-kordalo-domains.conf && chmod g=u /etc/nginx/conf.d/00-kordalo-domains.conf
+    && chgrp 0 /etc/nginx/conf.d/zz-kordalo-domains.conf && chmod g=u /etc/nginx/conf.d/zz-kordalo-domains.conf
 USER frappe
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
