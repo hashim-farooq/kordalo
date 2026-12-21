@@ -52,10 +52,12 @@ class KordaloHelp {
 		});
 	}
 
+	// frappe.call returns a jQuery promise, which has no .finally(); a real Promise has, so the
+	// "Thinking…" message always clears once the answer (or an error) arrives.
 	call(method, args, type) {
-		return frappe
-			.call({ method: KH_API + method, args: args || {}, type: type || "GET" })
-			.then((r) => r.message);
+		return Promise.resolve(
+			frappe.call({ method: KH_API + method, args: args || {}, type: type || "GET" })
+		).then((r) => r.message);
 	}
 
 	esc(value) {

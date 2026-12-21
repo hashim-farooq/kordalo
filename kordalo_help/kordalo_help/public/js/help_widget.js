@@ -3,10 +3,12 @@
 (() => {
 	const STORE = "kordalo-help-chat";
 	const MAX_HISTORY = 6;
+	// frappe.call returns a jQuery promise, which has no .finally(); a real Promise has, so the
+	// "Thinking…" bubble always clears once the answer (or an error) arrives.
 	const api = (method, args, type) =>
-		frappe
-			.call({ method: `kordalo_help.api.${method}`, args, type: type || "GET" })
-			.then((r) => r.message);
+		Promise.resolve(
+			frappe.call({ method: `kordalo_help.api.${method}`, args, type: type || "GET" })
+		).then((r) => r.message);
 	const esc = (text) => frappe.utils.escape_html(text == null ? "" : String(text));
 
 	function screen_name() {
