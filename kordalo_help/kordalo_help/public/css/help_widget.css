@@ -119,6 +119,55 @@
 	font-size: var(--text-sm, 12px);
 	color: var(--text-muted);
 }
+/* A red dot on the tab while there is a fresh error the assistant can explain. */
+.kh-tab.kh-tab-alert::after {
+	content: "";
+	position: absolute;
+	top: -3px;
+	right: -3px;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--red-500, #e03636);
+	border: 2px solid #fff;
+}
+.kh-panel-error {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	margin-bottom: 8px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	background: var(--bg-orange, #fff5e6);
+	font-size: var(--text-sm, 12px);
+	overflow-wrap: anywhere;
+}
+.kh-panel-error[hidden] {
+	display: none;
+}
+.kh-panel-error-text {
+	flex: 1;
+	min-width: 0;
+}
+.kh-panel-error-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+.kh-panel-error-remove {
+	border: 0;
+	background: none;
+	font-size: 16px;
+	line-height: 1;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+.kh-bubble-note {
+	margin-top: 4px;
+	font-size: var(--text-sm, 12px);
+	color: var(--text-muted);
+}
 @media print {
 	.kh-tab,
 	.kh-panel {

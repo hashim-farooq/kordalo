@@ -1,8 +1,12 @@
 // The "Help" tab on every desk screen: ask the assistant without leaving the page.
-// It tells the assistant which screen you are on, so "how do I add a discount here?" just works.
+// It tells the assistant which screen you are on, so "how do I add a discount here?" just works,
+// and it can explain the last error Kordalo showed you.
 (() => {
 	const STORE = "kordalo-help-chat";
 	const MAX_HISTORY = 6;
+	// An error or warning older than this is no longer offered with a question.
+	const ERROR_FRESH_MS = 10 * 60 * 1000;
+	const MAX_ERROR_CHARS = 600;
 	// frappe.call returns a jQuery promise, which has no .finally(); a real Promise has, so the
 	// "Thinking…" bubble always clears once the answer (or an error) arrives.
 	const api = (method, args, type) =>
@@ -11,10 +15,71 @@
 		).then((r) => r.message);
 	const esc = (text) => frappe.utils.escape_html(text == null ? "" : String(text));
 
+	// The last red or orange message Kordalo showed: { text, at }. It is sent only with the next
+	// question, and the person sees it in the panel and can remove it first.
+	let last_error = null;
+
+	function plain_text(html) {
+		// A DOMParser document is inert: no scripts run and no images load.
+		const doc = new DOMParser().parseFromString(String(html == null ? "" : html), "text/html");
+		return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+	}
+
+	function remember_error(message, title, indicator) {
+		if (!["red", "orange"].includes(String(indicator || "").toLowerCase())) return;
+		const widget = window.kordalo_help_widget;
+		if (widget && widget.busy) return; // a failed Help request is not the person's problem to explain
+		const text = plain_text(message);
+		if (!text) return;
+		const heading = plain_text(title);
+		const full = heading && !text.startsWith(heading) ? `${heading}: ${text}` : text;
+		last_error = { text: full.slice(0, MAX_ERROR_CHARS), at: Date.now() };
+		if (widget) {
+			widget.render_error();
+			setTimeout(() => widget.render_error(), ERROR_FRESH_MS + 1000);
+		}
+	}
+
+	function watch_errors() {
+		const msgprint = frappe.msgprint;
+		frappe.msgprint = function (msg, title) {
+			try {
+				// Same shapes frappe.msgprint accepts: an object, a JSON string, or text (blue, so ignored).
+				const data = typeof msg === "string" && msg.startsWith("{") ? JSON.parse(msg) : msg;
+				if ($.isPlainObject(data)) remember_error(data.message, data.title || title, data.indicator);
+			} catch (e) {
+				// Never let Help get in the way of Kordalo's own messages.
+			}
+			return msgprint.apply(this, arguments);
+		};
+		if (window.msgprint === msgprint) window.msgprint = frappe.msgprint;
+
+		const show_alert = frappe.show_alert;
+		frappe.show_alert = frappe.toast = function (message) {
+			try {
+				if ($.isPlainObject(message)) remember_error(message.message, "", message.indicator);
+			} catch (e) {
+				// As above.
+			}
+			return show_alert.apply(this, arguments);
+		};
+	}
+
+	function form_state(frm) {
+		if (!frm) return "";
+		if (frm.is_new()) return " (new)";
+		if (frm.doc.docstatus === 1) return " (submitted)";
+		if (frm.doc.docstatus === 2) return " (cancelled)";
+		return frm.meta && frm.meta.is_submittable ? " (draft, not submitted)" : "";
+	}
+
 	function screen_name() {
 		const route = frappe.get_route() || [];
 		const [view, name] = route;
-		if (view === "Form") return `${__(name)} form${window.cur_frm && cur_frm.is_new() ? " (new)" : ""}`;
+		if (view === "Form") {
+			const frm = window.cur_frm && cur_frm.doctype === name ? cur_frm : null;
+			return `${__(name)} form${form_state(frm)}`;
+		}
 		if (view === "List") return `${__(name)} list`;
 		if (view === "query-report") return `${__(name)} report`;
 		if (view === "Tree") return `${__(name)} tree`;
@@ -36,6 +101,8 @@
 		constructor() {
 			this.messages = this.load();
 			this.status = null;
+			const explain = __("Explain this error");
+			const leave_out = __("Don't send this message");
 			this.$tab = $(
 				`<button class="kh-tab" type="button" aria-label="${__("Ask for help")}">${__(
 					"Help"
@@ -51,6 +118,13 @@
 					</header>
 					<div class="kh-panel-log" aria-live="polite"></div>
 					<form class="kh-panel-form">
+						<div class="kh-panel-error" hidden>
+							<div class="kh-panel-error-text"></div>
+							<div class="kh-panel-error-actions">
+								<button class="btn btn-default btn-xs kh-panel-error-explain" type="button">${explain}</button>
+								<button class="kh-panel-error-remove" type="button" aria-label="${leave_out}" title="${leave_out}">×</button>
+							</div>
+						</div>
 						<textarea rows="2" placeholder="${__("Ask how to do something, in English or Roman Urdu…")}"></textarea>
 						<div class="kh-panel-row">
 							<span class="kh-panel-foot"></span>
@@ -71,6 +145,15 @@
 					e.preventDefault();
 					this.ask();
 				}
+			});
+			this.$panel.find(".kh-panel-error-explain").on("click", () => {
+				this.$input.val(__("What does this message mean, and how do I fix it?"));
+				this.ask();
+			});
+			this.$panel.find(".kh-panel-error-remove").on("click", () => {
+				last_error = null;
+				this.render_error();
+				this.$input.trigger("focus");
 			});
 			this.update_visibility();
 			frappe.router && frappe.router.on("change", () => this.update_visibility());
@@ -114,6 +197,27 @@
 			setTimeout(() => this.$input.trigger("focus"), 50);
 		}
 
+		fresh_error() {
+			const enabled = !this.status || this.status.enabled;
+			return enabled && last_error && Date.now() - last_error.at < ERROR_FRESH_MS ? last_error : null;
+		}
+
+		render_error() {
+			const error = this.fresh_error();
+			this.$tab.toggleClass("kh-tab-alert", Boolean(error));
+			this.$panel.find(".kh-panel-error").prop("hidden", !error);
+			if (!error) return;
+			const shown = error.text.length > 180 ? `${error.text.slice(0, 180)}…` : error.text;
+			this.$panel
+				.find(".kh-panel-error-text")
+				.attr("title", error.text)
+				.html(
+					`${__("Kordalo showed:")} “${esc(shown)}” <span class="kh-muted">${__(
+						"It is sent with your next question."
+					)}</span>`
+				);
+		}
+
 		render() {
 			if (!this.messages.length) {
 				const off = this.status && !this.status.enabled;
@@ -123,7 +227,9 @@
 							? __(
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
-							: __("Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”")
+							: __(
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it."
+							  )
 					}</p>`
 				);
 			} else {
@@ -134,10 +240,16 @@
 			this.$panel
 				.find(".kh-panel-foot")
 				.text(left == null ? "" : __("{0} questions left today", [left]));
+			this.render_error();
 		}
 
 		render_message(m) {
-			if (m.role === "user") return `<div class="kh-bubble kh-user">${esc(m.content)}</div>`;
+			if (m.role === "user") {
+				const note = m.error
+					? `<div class="kh-bubble-note">${__("With the message:")} “${esc(m.error)}”</div>`
+					: "";
+				return `<div class="kh-bubble kh-user">${esc(m.content)}${note}</div>`;
+			}
 			if (m.role === "pending")
 				return `<div class="kh-bubble kh-bot kh-muted">${__("Thinking…")}</div>`;
 			if (m.role === "error") return `<div class="kh-bubble kh-error">${esc(m.content)}</div>`;
@@ -163,11 +275,25 @@
 				.filter((m) => m.role === "user" || m.role === "assistant")
 				.slice(-MAX_HISTORY)
 				.map((m) => ({ role: m.role, content: m.content }));
-			this.messages.push({ role: "user", content: question }, { role: "pending" });
+			const error = this.fresh_error();
+			last_error = null; // sent once, with this question
+			this.messages.push(
+				{ role: "user", content: question, error: error ? error.text : "" },
+				{ role: "pending" }
+			);
 			this.$input.val("");
 			this.busy = true;
 			this.render();
-			api("ask", { question, history: JSON.stringify(history), screen: screen_name() }, "POST")
+			api(
+				"ask",
+				{
+					question,
+					history: JSON.stringify(history),
+					screen: screen_name(),
+					screen_error: error ? error.text : "",
+				},
+				"POST"
+			)
 				.then((r) => {
 					this.messages = this.messages.filter((m) => m.role !== "pending");
 					if (r.error === "unavailable") {
@@ -226,6 +352,7 @@
 
 	$(document).on("app_ready", () => {
 		if (frappe.session && frappe.session.user !== "Guest" && !window.kordalo_help_widget) {
+			watch_errors();
 			window.kordalo_help_widget = new HelpWidget();
 		}
 	});
