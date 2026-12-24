@@ -51,6 +51,12 @@ jobs:
         with:
           node-version: 24
       - run: yarn test:js
+      # The Help tab runs in jsdom with Frappe's jQuery. Installed beside the repo because the root
+      # package.json is regenerated from upstream.
+      - name: Help tab tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/help-js" --no-save --no-audit --no-fund jsdom@24.1.3 jquery@3.7.1
+          NODE_PATH="$RUNNER_TEMP/help-js/node_modules" node --test "kordalo_help/kordalo_help/tests/js/*.test.mjs"
 
   changes:
     name: Detect changes

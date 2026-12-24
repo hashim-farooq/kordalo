@@ -2,7 +2,7 @@
 title: Getting Help on Any Screen
 summary: The Help tab on the right edge of every screen, what to ask it, and where the full guides are.
 app: kordalo_help
-keywords: [help, ask, assistant, madad, sawal, kaise, how to, guide, chat, question, samajh nahi aaya]
+keywords: [help, ask, assistant, madad, sawal, kaise, how to, guide, chat, question, samajh nahi aaya, error, galti, masla, error aa raha hai, message]
 ---
 # Getting Help on Any Screen
 
@@ -14,7 +14,15 @@ keywords: [help, ask, assistant, madad, sawal, kaise, how to, guide, chat, quest
 2. Type your question in English or Roman Urdu, for example "customer ko udhaar pe maal kaise dun" or "how do I add a discount here?".
 3. Press **Enter** or click **Ask**.
 
-The assistant knows which screen you are on, so "here" and "this" work. It answers with steps for your own role: if something needs a role you don't have, it says so and tells you who can do it. Each answer names the guide it came from; click the name to read the whole guide.
+The assistant knows which screen you are on, and whether the document there is new, a draft, submitted or cancelled, so "here" and "this" work. It answers with steps for your own role: if something needs a role you don't have, it says so and tells you who can do it. Each answer names the guide it came from; click the name to read the whole guide.
+
+## When Kordalo shows an error
+
+If a red or orange message appears (for example "Missing Fields" or "Not enough stock"), the **Help** tab gets a red dot. Open it within 10 minutes and the message is shown above the question box:
+
+1. Click **Explain this error**. The assistant says what the message means and how to fix it.
+2. Or type your own question instead; the message is sent with it, once.
+3. Click **×** next to the message if you don't want to send it.
 
 ## What it can help with
 
