@@ -1003,6 +1003,7 @@ class TestKordaloHelp(IntegrationTestCase):
 		request = client.beta.messages.create.call_args.kwargs
 		self.assertNotIn("tools", request)
 		self.assertNotIn("[Today is", request["messages"][-1]["content"])
+		self.assertNotIn("look up", request["system"][0]["text"])  # no rule for tools it hasn't got
 
 	def test_answers_have_no_pictures_and_only_links_within_kordalo(self):
 		# An answer can quote a name another person typed: it must not make the browser call out.
