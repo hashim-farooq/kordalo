@@ -44,7 +44,7 @@
 			// Whether the assistant is on decides if the message is offered at all.
 			if (widget.status) widget.render_error();
 			else widget.load_status().then(() => widget.render_error());
-			setTimeout(() => widget.render_error(), ERROR_FRESH_MS + 1000);
+			setTimeout(() => widget.render_error(), ERROR_FRESH_MS + 50);
 		}
 	}
 
@@ -109,6 +109,7 @@
 		constructor() {
 			this.messages = this.load();
 			this.status = null;
+			this.explain_question = __("What does this message mean, and how do I fix it?");
 			const explain = __("Explain this error");
 			const leave_out = __("Don't send this message");
 			this.$tab = $(
@@ -155,7 +156,9 @@
 				}
 			});
 			this.$panel.find(".kh-panel-error-explain").on("click", () => {
-				this.$input.val(__("What does this message mean, and how do I fix it?"));
+				// The message may have expired since the box was drawn: then just hide the box.
+				if (!this.fresh_error()) return this.render_error();
+				this.$input.val(this.explain_question);
 				this.ask();
 			});
 			this.$panel.find(".kh-panel-error-remove").on("click", () => {
@@ -204,9 +207,17 @@
 		load_status() {
 			if (this.status) return Promise.resolve(this.status);
 			if (!this.status_request) {
+				const before = last_error;
+				const started = Date.now();
 				this.status_request = api("status")
 					.then((status) => (this.status = status))
-					.catch(() => null)
+					.catch(() => {
+						// A red message Frappe shows for this request's own failure must not replace
+						// the person's real one.
+						if (last_error && last_error !== before && last_error.at >= started)
+							last_error = before;
+						return null;
+					})
 					.finally(() => (this.status_request = null));
 			}
 			return this.status_request;
@@ -316,8 +327,14 @@
 					if (r.error === "unavailable") {
 						this.status = { ...(this.status || {}), enabled: false };
 						this.messages.pop();
-						// With an error attached, its words find the right guide better than the question.
-						return this.search(question, error ? error.text : question);
+						// Search the guides with the message's words too; the canned "Explain this error"
+						// question itself adds nothing to a search.
+						const query = !error
+							? question
+							: question === this.explain_question
+							? error.text
+							: `${question} ${error.text}`;
+						return this.search(question, query);
 					}
 					this.messages.push(
 						r.error

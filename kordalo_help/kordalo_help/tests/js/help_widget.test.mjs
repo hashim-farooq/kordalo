@@ -38,12 +38,14 @@ async function until(condition, ms = 3000) {
 }
 
 // ask_reply replaces the server's answer (e.g. { error: "unavailable" }); ask_fails makes the request
-// fail the way Frappe shows it: a red message, then the rejected request.
+// fail the way Frappe shows it: a red message, then the rejected request. status_fails does the same
+// to that many status requests, then lets them succeed.
 function boot({
   answer = "Do this.",
   enabled = true,
   ask_reply = null,
   ask_fails = false,
+  status_fails = 0,
 } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/app/sales-invoice/ACC-SINV-0001",
@@ -86,7 +88,10 @@ function boot({
       };
       const deferred = $.Deferred();
       setTimeout(() => {
-        if (method === "ask" && ask_fails) {
+        const fail =
+          (method === "ask" && ask_fails) ||
+          (method === "status" && status_fails-- > 0);
+        if (fail) {
           window.frappe.msgprint({
             message: "Internal Server Error",
             indicator: "red",
@@ -362,6 +367,68 @@ describe("Help tab, other server replies", () => {
       t.searched().map((a) => a.query),
       ["Price is not set for the item"]
     );
+  });
+
+  it("when no provider can answer, searches with a typed question and the message together", async () => {
+    t = boot({
+      ask_reply: {
+        error: "unavailable",
+        message: "Not available",
+        answer: "",
+        sources: [],
+      },
+    });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    t.window.frappe.msgprint({
+      message: "Price is not set for the item",
+      indicator: "orange",
+    });
+    await t.ask("how do I record a sale on credit?");
+    await until(() => t.searched().length);
+    assert.deepEqual(
+      t.searched().map((a) => a.query),
+      ["how do I record a sale on credit? Price is not set for the item"]
+    );
+  });
+
+  it("a failed status request doesn't replace the person's real error", async () => {
+    t = boot({ status_fails: 1 });
+    t.window.frappe.msgprint({
+      message: "Missing Fields: Customer",
+      indicator: "red",
+    });
+    await until(() => t.window.kordalo_help_widget.status_request == null);
+    await tick();
+    t.widget.toggle(true); // the second status request succeeds
+    await until(() => t.widget.status);
+    await tick();
+    const text = t
+      .panel()
+      .querySelector(".kh-panel-error-text")
+      .getAttribute("title");
+    assert.equal(text, "Missing Fields: Customer");
+  });
+
+  it("'Explain this error' on a message that has just expired sends nothing and hides the box", async () => {
+    t = boot();
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    t.window.frappe.msgprint({
+      message: "Missing Fields: Customer",
+      indicator: "red",
+    });
+    assert.equal(t.panel().querySelector(".kh-panel-error").hidden, false);
+    const now = Date.now;
+    t.window.Date.now = () => now() + 10 * 60 * 1000 + 500; // before the box's own timer hides it
+    try {
+      t.panel().querySelector(".kh-panel-error-explain").click();
+      await tick();
+      assert.equal(t.asked().length, 0);
+      assert.equal(t.panel().querySelector(".kh-panel-error").hidden, true);
+    } finally {
+      t.window.Date.now = now;
+    }
   });
 
   it("does not offer the Help request's own failure as the person's error", async () => {
