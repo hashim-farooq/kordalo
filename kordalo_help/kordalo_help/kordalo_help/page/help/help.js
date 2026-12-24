@@ -408,7 +408,7 @@ class KordaloHelp {
 		if (!this.messages.length) {
 			$log.html(
 				`<div class="kh-muted">${__(
-					"Ask how to do something in Kordalo. Answers come from the guides and, for your own numbers (balances, stock, sales your role can see), from your data. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
+					"Ask how to do something in Kordalo. Answers come from the guides and, for your own numbers (balances, stock, sales your role can see), from your data; to write the answer, those numbers go to Anthropic, the AI provider. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
 				)}</div>`
 			);
 		} else {

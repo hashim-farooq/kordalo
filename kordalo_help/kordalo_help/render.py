@@ -3,6 +3,7 @@
 import html
 import re
 
+import nh3
 from frappe.utils import md_to_html
 from frappe.utils.html_utils import sanitize_html
 
@@ -14,6 +15,33 @@ _LEADING_H1 = re.compile(r"\A\s*#\s+[^\n]*\n")
 
 def markdown_to_safe_html(markdown: str) -> str:
 	return sanitize_html(str(md_to_html(markdown or "") or ""), always_sanitize=True)
+
+
+# An assistant answer can quote names other staff typed (a customer's, from a lookup), so a crafted
+# name could ask for a picture or a link carrying numbers to an outside address. Answers need
+# neither: no images, and only links within Kordalo ("/app/help/...").
+ANSWER_TAGS = {
+	"p", "br", "hr", "strong", "b", "em", "i", "code", "pre", "blockquote",
+	"ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "a",
+	"table", "thead", "tbody", "tr", "th", "td",
+}  # fmt: skip
+
+
+def _only_local_links(element: str, attribute: str, value: str) -> str | None:
+	if element == "a" and attribute == "href":
+		return value if value.startswith("/") and not value.startswith(("//", "/\\")) else None
+	return value
+
+
+def answer_to_safe_html(markdown: str) -> str:
+	"""An assistant answer as HTML: Markdown basics only, no images, links only within Kordalo."""
+	return nh3.clean(
+		str(md_to_html(markdown or "") or ""),
+		tags=ANSWER_TAGS,
+		attributes={"a": {"href", "title"}},
+		url_schemes=set(),
+		attribute_filter=_only_local_links,
+	)
 
 
 def render_guide(guide: Guide, index: GuideIndex | None = None) -> str:

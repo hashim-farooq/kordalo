@@ -324,7 +324,7 @@
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
 							: __(
-									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it, and I can look up balances, stock and sales your role can see. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it, and I can look up balances, stock and sales your role can see (to write the answer, those numbers go to Anthropic, the AI provider). Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
 							  )
 					}</p>`
 				);

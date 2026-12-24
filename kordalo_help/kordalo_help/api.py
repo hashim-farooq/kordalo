@@ -8,7 +8,7 @@ from frappe import _
 
 from kordalo_help import assistant, config
 from kordalo_help.guides import find_visible_guide, get_index, visible_guides
-from kordalo_help.render import markdown_to_safe_html, render_guide
+from kordalo_help.render import answer_to_safe_html, render_guide
 from kordalo_help.search import search_sections, snippet
 
 MAX_SEARCH_CHARS = 200
@@ -111,7 +111,7 @@ def ask(
 	_require_login()
 	try:
 		result = assistant.ask(question, history, screen=screen, error=screen_error)
-		result["answer_html"] = markdown_to_safe_html(result["answer"])
+		result["answer_html"] = answer_to_safe_html(result["answer"])
 		result["error"] = None
 	except assistant.AssistantUnavailable as error:
 		result = {"error": "unavailable", "message": _(str(error)), "answer": "", "sources": []}

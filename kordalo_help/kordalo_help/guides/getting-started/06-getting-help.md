@@ -30,7 +30,7 @@ If a red or orange message appears (for example "Missing Fields" or "Not enough 
 - What a business or bookkeeping word means (for example "debit note" or "gross profit").
 - Your own numbers, if your role lets you see them: what a customer owes or a supplier is owed ("Ali ka kitna udhaar hai?"), how much of an item is in stock ("kitna kaju bacha hai?"), and sales between two dates ("aaj ki sale kitni hui?"). Balances and sales need an accounts role (the owner and accountants have it); stock needs a sales, stock or purchase role, so cashiers can ask about stock.
 
-To answer about your numbers, the assistant looks them up as you, so it only sees what you can see, and those numbers (with the customer, supplier or item name) are sent to the AI provider to write the answer. Your Kordalo provider can switch this off for your Kordalo.
+To answer about your numbers, the assistant looks them up as you, so it only sees what you can see, and those numbers (with the customer, supplier or item name) are sent to Anthropic, the AI provider that writes the answers. They are never sent to any other provider. Your Kordalo provider can switch this off for your Kordalo.
 
 It does not give tax, legal or investment advice; ask your accountant. Each person can ask a set number of questions a day; the number left is shown under the box.
 

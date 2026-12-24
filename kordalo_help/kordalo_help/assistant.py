@@ -201,19 +201,21 @@ def anthropic_completion(
 	system: list[dict],
 	turns: list[dict[str, str]],
 	tools: list[dict] | None = None,
-) -> tuple[str, list[str]]:
-	"""Ask Claude through the Anthropic SDK; returns (answer, lookups made).
+	looked_up: list[str] | None = None,
+) -> str:
+	"""Ask Claude through the Anthropic SDK and return the answer.
 
 	With `tools`, Claude may look up the asker's own data (kordalo_help.lookups, run as the asker)
-	for up to config.MAX_LOOKUP_ROUNDS rounds, all within config.ANTHROPIC_TOTAL_SECONDS. On a
-	refusal the API retries on a fallback model itself.
+	for up to config.MAX_LOOKUP_ROUNDS rounds, all within config.ANTHROPIC_TOTAL_SECONDS. Each
+	lookup made is added to `looked_up` as it runs, so it is recorded even if a later step fails.
+	On a refusal the API retries on a fallback model itself.
 	"""
 	import anthropic
 
 	while turns and turns[0]["role"] != "user":
 		turns = turns[1:]
 	messages = list(turns)
-	looked_up: list[str] = []
+	looked_up = looked_up if looked_up is not None else []
 	deadline = monotonic() + config.ANTHROPIC_TOTAL_SECONDS
 	client = anthropic.Anthropic(api_key=provider.api_key, timeout=config.ANTHROPIC_TIMEOUT, max_retries=1)
 	for round_ in range(config.MAX_LOOKUP_ROUNDS + 1):
@@ -267,7 +269,7 @@ def anthropic_completion(
 	text = "".join(block.text for block in response.content if block.type == "text").strip()
 	if not text:
 		raise ProviderError(provider.name, "empty response")
-	return text, looked_up
+	return text
 
 
 BUSINESS_ROLES_EXCLUDED = {"All", "Guest", "Desk User", "Administrator"}
@@ -317,8 +319,11 @@ def complete(
 	roles: list[str] | None = None,
 	screen: str = "",
 	error: str = "",
-) -> tuple[str, str, list[str]]:
-	"""Try each configured provider in order; returns (answer, provider name, lookups made).
+	looked_up: list[str] | None = None,
+) -> tuple[str, str]:
+	"""Try each configured provider in order; returns (answer, provider name).
+
+	Lookups Claude made in the asker's data are added to `looked_up` (also when it then fails).
 
 	Claude reads the whole guide library and may look up the asker's own data; the other providers
 	get the best-matching excerpts. No provider is tried once config.REQUEST_BUDGET_SECONDS is too
@@ -336,13 +341,16 @@ def complete(
 			if provider.kind == "anthropic":
 				system, turns = library_request(question, history, site_guides(index), roles, screen, error)
 				tools = lookups.TOOLS if config.lookups_enabled() else None
-				answer, looked_up = anthropic_completion(provider, system, turns, tools)
-				return answer, provider.name, looked_up
+				answer = anthropic_completion(provider, system, turns, tools, looked_up)
+				return answer, provider.name
 			if not sections:
 				continue
 			asked = f"(I am on the {screen} screen.) {question}" if screen else question
-			messages = build_messages(asked, history, sections, index, error)
-			return chat_completion(provider, messages), provider.name, []
+			# While lookups are on, earlier answers can hold the person's numbers: those go to Claude
+			# only. The other providers get the person's own earlier questions.
+			prior = [m for m in history if m["role"] == "user"] if config.lookups_enabled() else history
+			messages = build_messages(asked, prior, sections, index, error)
+			return chat_completion(provider, messages), provider.name
 		except ProviderError as failure:
 			failed = True
 			frappe.logger("kordalo_help").warning(
@@ -583,18 +591,21 @@ def ask(
 			return _kept(result, outcome, **asked)
 
 	_record_question(user)
+	looked_up: list[str] = []
 	try:
-		answer, provider, looked_up = complete(
-			question, history, guides, sections, index, roles, screen, error
+		answer, provider = complete(
+			question, history, guides, sections, index, roles, screen, error, looked_up
 		)
 	except NotCovered:
 		return _kept(_answer(NOT_COVERED_MESSAGE, covered=False), "Not covered", **asked)
 	except AssistantUnavailable:
-		keep_question(**asked, outcome="Unavailable")
+		# What was looked up before every provider failed was still sent to Claude: record it.
+		keep_question(**asked, outcome="Unavailable", looked_up=looked_up)
 		raise
 	answer, needs = split_needs(answer)
-	if looked_up:
+	if looked_up and provider == "anthropic":
 		# Answered from their data: it needs no guide, so no "Source: none" makes it "Not covered".
+		# (If Claude failed after a lookup and another provider answered, that answer had no data.)
 		outcome = "Needs someone else" if needs else "Answered"
 	else:
 		outcome = outcome_of(answer, needs)
