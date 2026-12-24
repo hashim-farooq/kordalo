@@ -72,6 +72,7 @@ function boot({
   feedback_fails = false,
   route = ["Form", "Sales Invoice", "ACC-SINV-0001"],
   url = "http://localhost/app/sales-invoice/ACC-SINV-0001",
+  path_on_screen = null,
   delays = {},
 } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -134,7 +135,10 @@ function boot({
           .replace(/"/g, "&quot;"),
     },
     get_route: () => route,
-    router: { on() {} },
+    // Frappe's router; path_on_screen is the address without the app or workspace part.
+    router: path_on_screen
+      ? { on() {}, path_on_screen: () => path_on_screen }
+      : { on() {} },
     // Like Frappe's: returns the jqXHR (a jQuery promise with then/catch but no finally).
     call(opts) {
       calls.push(opts);
@@ -261,28 +265,49 @@ describe("Help tab", () => {
   });
 
   it("never puts a record's name in the screen it sends", async () => {
-    // Screens the widget doesn't know fall back to the address: never a record's name.
+    // [route, address, address without the app/workspace part, expected screen]
     const cases = [
       [
         ["print", "Customer", "Talha Butt"],
-        "/app/print/Customer/Talha%20Butt",
+        "/desk/print/Customer/Talha%20Butt",
+        null,
         "print Customer",
       ],
       // a link to a record the person can't read: the router leaves the raw route
-      [["customer", "Talha Butt"], "/desk/customer/Talha%20Butt", "customer"],
       [
-        ["sales-invoice", "new"],
-        "/app/sales-invoice/new",
+        ["customer", "Talha Butt"],
+        "/desk/selling/customer/Talha%20Butt",
+        null,
+        "customer",
+      ],
+      // a page, under the workspace Frappe writes in front of it
+      [["sales-funnel"], "/desk/crm/sales-funnel", null, "sales funnel"],
+      // a stray "%" doesn't break the Help tab
+      [["print", "Item", "10%"], "/desk/print/Item/10%", null, "print Item"],
+      // before the router has resolved: the address, without the workspace part
+      [
+        [],
+        "/desk/selling/customer/Talha%20Butt",
+        "/desk/customer/Talha%20Butt",
+        "customer",
+      ],
+      [
+        [],
+        "/desk/accounts/sales-invoice/new",
+        "/desk/sales-invoice/new",
         "sales invoice form (new)",
       ],
-      [
-        ["sales-invoice", "view", "report"],
-        "/app/sales-invoice/view/report",
-        "sales invoice report",
-      ],
+      [[], "/desk/sales-invoice/view/report", null, "sales invoice report"],
+      [[], "/desk/item/10%", null, "item"],
+      [[], "/desk", null, "apps screen"],
     ];
-    for (const [route, path, expected] of cases) {
-      const t2 = boot({ route, url: `http://localhost${path}` });
+    for (const [route, path, on_screen, expected] of cases) {
+      const t2 = boot({
+        route,
+        url: `http://localhost${path}`,
+        path_on_screen: on_screen,
+      });
+      assert.ok(t2.widget, `the Help tab loads on ${path}`);
       t2.widget.toggle(true);
       await until(() => t2.widget.status);
       await t2.ask("why can't I open this?");

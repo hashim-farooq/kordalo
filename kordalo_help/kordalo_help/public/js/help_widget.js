@@ -125,13 +125,33 @@
 			return tab ? `Trader Desk, ${tab} tab` : "Trader Desk";
 		}
 		if (view === "Workspaces") return name ? `${__(name)} area` : "apps screen";
-		// The router may not have resolved yet (or the person can't open what the address names): fall
-		// back to the address, e.g. /desk/sales-invoice/new. Never a record's name, such as a
-		// customer's: only the document type (or page), plus "new", a list view's type, or the
-		// document type after "print".
-		const path = location.pathname.replace(/^\/(desk|app)\/?/, "").replace(/\/$/, "");
-		if (!path) return "apps screen";
-		const words = path.split("/").map((part) => decodeURIComponent(part).replace(/-/g, " "));
+		// A page (e.g. sales-funnel) or a route Frappe left as it was (a record the person can't open).
+		// Frappe's route never includes the app or workspace part it writes in front of the address.
+		if (view) return describe_route(route);
+		// The router hasn't resolved yet: the address, without that app or workspace part.
+		const router = frappe.router;
+		const address =
+			router && typeof router.path_on_screen === "function"
+				? router.path_on_screen()
+				: location.pathname;
+		const path = String(address || "")
+			.replace(/^\/(desk|app)\/?/, "")
+			.replace(/\/$/, "");
+		return path ? describe_route(path.split("/")) : "apps screen";
+	}
+
+	function decode(part) {
+		try {
+			return decodeURIComponent(part);
+		} catch (e) {
+			return part; // a stray "%" (Frappe's own decoding does the same)
+		}
+	}
+
+	// Never a record's name, such as a customer's: only the document type (or page), plus "new", a
+	// list view's type, or the document type after "print".
+	function describe_route(parts) {
+		const words = parts.map((part) => decode(String(part)).replace(/-/g, " "));
 		if (words[0] === "print") return words[1] ? `print ${words[1]}` : "print";
 		if (words[1] === "new") return `${words[0]} form (new)`;
 		if (words[1] === "view" && words[2]) return `${words[0]} ${words[2]}`;
