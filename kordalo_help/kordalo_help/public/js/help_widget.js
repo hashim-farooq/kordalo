@@ -18,6 +18,9 @@
 	// The last red or orange message Kordalo showed: { text, at }. It is sent only with the next
 	// question, and the person sees it in the panel and can remove it first.
 	let last_error = null;
+	// The Help request whose handlers are running right now. Frappe shows a request's error message
+	// while that request settles, so messages shown meanwhile are Help's own, not the person's.
+	let help_request_settling = null;
 
 	function plain_text(html) {
 		// A DOMParser document is inert: no scripts run and no images load.
@@ -34,6 +37,7 @@
 
 	function remember_error(message, title, indicator) {
 		if (!["red", "orange"].includes(String(indicator || "").toLowerCase())) return;
+		if (help_request_settling) return; // Help's own failure is not the person's to explain
 		const text = plain_text(message);
 		if (!text) return;
 		const heading = plain_text(title);
@@ -48,7 +52,23 @@
 		}
 	}
 
+	function watch_help_requests() {
+		// jQuery fires ajaxSend inside $.ajax, before frappe.call attaches its own handlers, so this
+		// callback runs first when a Help request settles; Frappe's handlers (which show its
+		// messages) run right after it in the same turn, and the microtask clears the mark after them.
+		$(document).on("ajaxSend", (event, xhr, settings) => {
+			if (!String((settings && settings.url) || "").includes("/api/method/kordalo_help.api.")) return;
+			xhr.always(() => {
+				help_request_settling = xhr;
+				Promise.resolve().then(() => {
+					if (help_request_settling === xhr) help_request_settling = null;
+				});
+			});
+		});
+	}
+
 	function watch_errors() {
+		watch_help_requests();
 		const msgprint = frappe.msgprint;
 		frappe.msgprint = function (msg, title) {
 			try {
@@ -207,17 +227,9 @@
 		load_status() {
 			if (this.status) return Promise.resolve(this.status);
 			if (!this.status_request) {
-				const before = last_error;
-				const started = Date.now();
 				this.status_request = api("status")
 					.then((status) => (this.status = status))
-					.catch(() => {
-						// A red message Frappe shows for this request's own failure must not replace
-						// the person's real one.
-						if (last_error && last_error !== before && last_error.at >= started)
-							last_error = before;
-						return null;
-					})
+					.catch(() => null) // tried again on the next error or the next open
 					.finally(() => (this.status_request = null));
 			}
 			return this.status_request;
@@ -311,7 +323,6 @@
 			this.$input.val("");
 			this.busy = true;
 			this.render();
-			const started = Date.now();
 			api(
 				"ask",
 				{
@@ -349,9 +360,6 @@
 					this.status = { ...(this.status || {}), enabled: r.enabled, remaining: r.remaining };
 				})
 				.catch(() => {
-					// Frappe shows this request's own failure as a red message just before this runs;
-					// that is not an error of the person's to explain.
-					if (last_error && last_error.at >= started) last_error = null;
 					this.messages = this.messages.filter((m) => m.role !== "pending");
 					this.messages.push({
 						role: "error",

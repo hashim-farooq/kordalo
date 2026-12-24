@@ -37,15 +37,37 @@ async function until(condition, ms = 3000) {
   return true;
 }
 
-// ask_reply replaces the server's answer (e.g. { error: "unavailable" }); ask_fails makes the request
-// fail the way Frappe shows it: a red message, then the rejected request. status_fails does the same
-// to that many status requests, then lets them succeed.
+// Help's requests go through a real $.ajax, answered in-process by a jQuery transport, and
+// frappe.call is copied from Frappe's (frappe/public/js/frappe/request.js): it attaches its handlers
+// after $.ajax returns, shows the server's messages in .always and status-code messages in .fail.
+// So the order of events when a request settles is the browser's.
+//
+// ask_reply replaces the server's answer (e.g. { error: "unavailable" }). ask_fails ("red" or
+// "quiet") makes the ask request fail; status_fails makes that many status requests fail (kind:
+// status_failure), then lets them succeed. "red" fails like a server exception (a red message from
+// the server), "quiet" like a 502 (Frappe shows a plain, blue message). delays holds per-method
+// response delays in ms.
+const FAILURES = {
+  red: [
+    417,
+    {
+      exc_type: "ValidationError",
+      _server_messages: JSON.stringify([
+        JSON.stringify({ message: "Help request failed", indicator: "red" }),
+      ]),
+    },
+  ],
+  quiet: [502, {}],
+};
+
 function boot({
   answer = "Do this.",
   enabled = true,
   ask_reply = null,
   ask_fails = false,
   status_fails = 0,
+  status_failure = "red",
+  delays = {},
 } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/app/sales-invoice/ACC-SINV-0001",
@@ -58,6 +80,41 @@ function boot({
     args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text;
   const calls = [];
   const shown = [];
+
+  function respond(method) {
+    if (method === "ask" && ask_fails)
+      return FAILURES[ask_fails === true ? "red" : ask_fails];
+    if (method === "status" && status_fails > 0) {
+      status_fails -= 1;
+      return FAILURES[status_failure];
+    }
+    const replies = {
+      status: { enabled, daily_limit: 50, remaining: 49 },
+      ask: ask_reply || {
+        answer,
+        answer_html: `<p>${answer}</p>`,
+        sources: [],
+        error: null,
+        enabled,
+        remaining: 48,
+      },
+      search: [],
+    };
+    return [200, { message: replies[method] }];
+  }
+  $.ajaxTransport("+*", (options) => ({
+    send(_headers, complete) {
+      const method = options.url.split("?")[0].split(".").pop();
+      setTimeout(() => {
+        const [status, body] = respond(method);
+        complete(status, status === 200 ? "success" : "error", {
+          text: JSON.stringify(body),
+        });
+      }, delays[method] || 0);
+    },
+    abort() {},
+  }));
+
   window.frappe = {
     session: { user: "cashier@example.com" },
     utils: {
@@ -70,41 +127,43 @@ function boot({
     },
     get_route: () => ["Form", "Sales Invoice", "ACC-SINV-0001"],
     router: { on() {} },
-    // Frappe's frappe.call returns a jqXHR: a jQuery promise with then/catch but no finally.
+    // Like Frappe's: returns the jqXHR (a jQuery promise with then/catch but no finally).
     call(opts) {
       calls.push(opts);
-      const method = opts.method.split(".").pop();
-      const replies = {
-        status: { enabled, daily_limit: 50, remaining: 49 },
-        ask: ask_reply || {
-          answer,
-          answer_html: `<p>${answer}</p>`,
-          sources: [],
-          error: null,
-          enabled,
-          remaining: 48,
-        },
-        search: [],
-      };
-      const deferred = $.Deferred();
-      setTimeout(() => {
-        const fail =
-          (method === "ask" && ask_fails) ||
-          (method === "status" && status_fails-- > 0);
-        if (fail) {
-          window.frappe.msgprint({
-            message: "Internal Server Error",
-            indicator: "red",
-          });
-          deferred.reject({ status: 500 });
-        } else {
-          deferred.resolve({ message: replies[method] });
-        }
-      }, 0);
-      return deferred.promise();
+      return $.ajax({
+        url: `/api/method/${opts.method}`,
+        type: opts.type || "POST",
+        data: opts.args,
+        dataType: "json",
+      })
+        .done(() => {})
+        .always((data) => {
+          // frappe.request.cleanup: show the server's messages.
+          let r = data;
+          if (data && typeof data.responseText === "string") {
+            try {
+              r = JSON.parse(data.responseText);
+            } catch (e) {
+              r = null;
+            }
+          }
+          if (r && r._server_messages) {
+            window.frappe.msgprint(JSON.parse(r._server_messages));
+          }
+        })
+        .fail((xhr) => {
+          // Frappe's status-code handlers.
+          if (xhr.status === 502)
+            window.frappe.msgprint("Internal Server Error");
+        });
     },
-    // Kordalo's own message functions: they must still run after Help starts watching them.
+    // Kordalo's own message functions: they must still run after Help starts watching them. Like
+    // Frappe's, msgprint shows a list of messages one by one.
     msgprint(msg) {
+      if (Array.isArray(msg)) {
+        msg.forEach((m) => window.frappe.msgprint(m));
+        return;
+      }
       shown.push(msg);
     },
     show_alert(msg) {
@@ -429,6 +488,47 @@ describe("Help tab, other server replies", () => {
     } finally {
       t.window.Date.now = now;
     }
+  });
+
+  it("keeps a real error that appears while a status request fails without a message", async () => {
+    t = boot({
+      status_fails: 1,
+      status_failure: "quiet",
+      delays: { status: 40 },
+    });
+    t.widget.toggle(true); // starts the status request, which will fail like a 502
+    t.window.frappe.msgprint({
+      message: "Missing Fields: Customer",
+      indicator: "red",
+    });
+    await until(() => t.widget.status_request == null);
+    await tick();
+    t.widget.toggle(false);
+    t.widget.toggle(true); // the second status request succeeds
+    await until(() => t.widget.status);
+    await tick();
+    const text = t
+      .panel()
+      .querySelector(".kh-panel-error-text")
+      .getAttribute("title");
+    assert.equal(text, "Missing Fields: Customer");
+  });
+
+  it("offers none of Help's own failures, even while it doesn't know whether the assistant is on", async () => {
+    t = boot({ ask_fails: "red", status_fails: 2, status_failure: "red" });
+    t.widget.toggle(true); // status request 1 fails with a red message
+    await until(() => t.widget.status_request == null);
+    await t.ask("how do I save?"); // the ask fails with a red message
+    t.widget.toggle(false);
+    t.widget.toggle(true); // status request 2 fails with a red message
+    await until(() => t.widget.status_request == null);
+    await tick();
+    t.widget.toggle(false);
+    t.widget.toggle(true); // status request 3 succeeds
+    await until(() => t.widget.status);
+    await tick();
+    assert.equal(t.panel().querySelector(".kh-panel-error").hidden, true);
+    assert.equal(t.dot(), false);
   });
 
   it("does not offer the Help request's own failure as the person's error", async () => {
