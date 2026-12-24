@@ -273,12 +273,19 @@ describe("Help tab", () => {
         null,
         "print Customer",
       ],
-      // a link to a record the person can't read: the router leaves the raw route
+      // a link to a record the person can't read: the router leaves the raw route...
       [
         ["customer", "Talha Butt"],
-        "/desk/selling/customer/Talha%20Butt",
+        "/desk/customer/Talha%20Butt",
         null,
         "customer",
+      ],
+      // ...and keeps the workspace part in front of it, since what follows can't be opened
+      [
+        ["selling", "customer", "Talha Butt"],
+        "/desk/selling/customer/Talha%20Butt",
+        null,
+        "selling",
       ],
       // a page, under the workspace Frappe writes in front of it
       [["sales-funnel"], "/desk/crm/sales-funnel", null, "sales funnel"],

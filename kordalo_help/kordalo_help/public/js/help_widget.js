@@ -126,7 +126,9 @@
 		}
 		if (view === "Workspaces") return name ? `${__(name)} area` : "apps screen";
 		// A page (e.g. sales-funnel) or a route Frappe left as it was (a record the person can't open).
-		// Frappe's route never includes the app or workspace part it writes in front of the address.
+		// Frappe takes the app or workspace part it writes in front of the address off the route when
+		// what follows is something the person can open; otherwise route[0] is that part itself (a
+		// workspace word, never a record). Only route[0] and the parts named below are ever used.
 		if (view) return describe_route(route);
 		// The router hasn't resolved yet: the address, without that app or workspace part.
 		const router = frappe.router;
