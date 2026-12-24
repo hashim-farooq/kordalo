@@ -48,7 +48,8 @@ async function until(condition, ms = 3000) {
 // "quiet") makes the ask request fail; status_fails makes that many status requests fail (kind:
 // status_failure), then lets them succeed. "red" fails like a server exception (a red message from
 // the server), "quiet" like a 502 (Frappe shows a plain, blue message). delays holds per-method
-// response delays in ms.
+// response delays in ms. user is who is logged in; stored is what the tab's sessionStorage already
+// holds for the chat (as a string), e.g. from before a logout.
 const FAILURES = {
   red: [
     417,
@@ -74,6 +75,8 @@ function boot({
   url = "http://localhost/app/sales-invoice/ACC-SINV-0001",
   path_on_screen = null,
   delays = {},
+  user = "cashier@example.com",
+  stored = null,
 } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url,
@@ -124,8 +127,10 @@ function boot({
     abort() {},
   }));
 
+  if (stored != null)
+    window.sessionStorage.setItem("kordalo-help-chat", stored);
   window.frappe = {
-    session: { user: "cashier@example.com" },
+    session: { user },
     utils: {
       escape_html: (text) =>
         String(text)
@@ -262,6 +267,29 @@ describe("Help tab", () => {
     assert.equal(t.widget.busy, false);
     await t.ask("and then?");
     assert.equal(t.asked().length, 2, "a second question is sent too");
+  });
+
+  it("shows a kept chat only to the person who had it, not the next one to log in on the tab", async () => {
+    await t.ask("how much does Ali owe?");
+    const kept = t.window.sessionStorage.getItem("kordalo-help-chat");
+    assert.ok(kept.includes("Do this."), kept);
+    const same = boot({ stored: kept });
+    const next = boot({ stored: kept, user: "owner@example.com" });
+    // A chat kept the old way (a bare list, with no owner) is dropped too.
+    const old = boot({
+      stored: JSON.stringify([{ role: "user", content: "hi" }]),
+    });
+    try {
+      assert.equal(same.widget.messages.length, 2);
+      assert.deepEqual(plain(next.widget.messages), []);
+      assert.equal(
+        next.window.sessionStorage.getItem("kordalo-help-chat"),
+        null
+      );
+      assert.deepEqual(plain(old.widget.messages), []);
+    } finally {
+      [same, next, old].forEach((other) => other.window.close());
+    }
   });
 
   it("never puts a record's name in the screen it sends", async () => {

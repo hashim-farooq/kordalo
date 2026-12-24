@@ -19,6 +19,7 @@
   "screen_error",
   "answer",
   "sources",
+  "lookups",
   "feedback_note"
  ],
  "fields": [
@@ -94,6 +95,12 @@
    "read_only": 1
   },
   {
+   "fieldname": "lookups",
+   "fieldtype": "Small Text",
+   "label": "Looked up in their data",
+   "read_only": 1
+  },
+  {
    "fieldname": "feedback_note",
    "fieldtype": "Small Text",
    "label": "Their note",
@@ -103,7 +110,7 @@
  "in_create": 1,
  "issingle": 0,
  "links": [],
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-24 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Kordalo Help",
  "name": "Help Question",

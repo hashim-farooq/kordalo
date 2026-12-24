@@ -8,7 +8,7 @@ import frappe
 import requests
 from frappe.tests import IntegrationTestCase
 
-from kordalo_help import api, assistant, config, guides, search
+from kordalo_help import api, assistant, config, guides, lookups, render, search
 
 GROQ_KEY = "gsk_TEST_SECRET_groq_0123456789"
 OPENROUTER_KEY = "sk-or-TEST_SECRET_openrouter_9876543210"
@@ -108,6 +108,7 @@ ENV_KEYS = [
 	"HELP_AI_PROVIDERS",
 	"HELP_AI_DAILY_LIMIT",
 	"HELP_AI_CACHE_TTL",
+	"HELP_AI_LOOKUPS",
 	"GROQ_API_KEY",
 	"GROQ_MODEL",
 	"OPENROUTER_API_KEY",
@@ -135,9 +136,22 @@ def claude_response(text: str = "From Claude.\n\nSource: Make a Quotation", stop
 	return SimpleNamespace(stop_reason=stop_reason, content=content)
 
 
+def tool_use_response(name: str, arguments: dict, call_id: str = "t1"):
+	from types import SimpleNamespace
+
+	return SimpleNamespace(
+		stop_reason="tool_use",
+		content=[
+			SimpleNamespace(type="thinking", thinking=""),
+			SimpleNamespace(type="tool_use", id=call_id, name=name, input=arguments),
+		],
+	)
+
+
 def claude_client(create):
 	client = MagicMock()
 	client.beta.messages.create.side_effect = create
+	client.with_options.return_value = client  # per-request timeouts use the same client
 	return MagicMock(return_value=client), client
 
 
@@ -904,6 +918,208 @@ class TestKordaloHelp(IntegrationTestCase):
 		assistant.delete_old_questions()
 		self.assertFalse(frappe.db.exists("Help Question", old.name))
 		self.assertTrue(frappe.db.exists("Help Question", new.name))
+
+	# ------------------------------------------------------------ lookups in their own data
+
+	def test_claude_looks_up_their_numbers(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		replies = [
+			tool_use_response("customer_balance", {"customer": "Ali"}),
+			claude_response("Ali owes you Rs 500.\n\nSource: your data"),
+		] * 2
+		factory, client = claude_client(lambda **kwargs: replies.pop(0))
+		found = {"customer": "CUST-1", "name": "Ali Traders", "balances": [{"amount": 500}]}
+		with patch("anthropic.Anthropic", factory), patch.object(lookups, "run", return_value=found) as run:
+			first = api.ask("how much does Ali owe?")
+			again = api.ask("how much does Ali owe?")
+		run.assert_called_with("customer_balance", {"customer": "Ali"})
+		first_call, second_call = client.beta.messages.create.call_args_list[:2]
+		self.assertEqual([t["name"] for t in first_call.kwargs["tools"]], [t["name"] for t in lookups.TOOLS])
+		self.assertIn(f"[Today is {frappe.utils.today()}]", first_call.kwargs["messages"][-1]["content"])
+		sent = second_call.kwargs["messages"]
+		self.assertEqual(sent[-2]["role"], "assistant")
+		self.assertEqual([b.type for b in sent[-2]["content"]], ["thinking", "tool_use"])
+		[result] = sent[-1]["content"]
+		self.assertEqual((result["type"], result["tool_use_id"]), ("tool_result", "t1"))
+		self.assertEqual(json.loads(result["content"]), found)
+		self.assertNotIn("is_error", result)
+		self.assertEqual(first["answer"], "Ali owes you Rs 500.\n\nSource: your data")
+		# Their numbers: never from the cache, and answered even though no guide was used.
+		self.assertFalse(again["cached"])
+		self.assertEqual(client.beta.messages.create.call_count, 4)
+		rows = self.questions()
+		self.assertEqual([r.outcome for r in rows], ["Answered", "Answered"])
+		self.assertEqual(
+			frappe.db.get_value("Help Question", rows[0].name, "lookups"), "customer balance: Ali"
+		)
+
+	def test_a_refused_lookup_is_flagged_as_an_error(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		replies = [tool_use_response("sales_summary", {"from_date": "2026-12-01", "to_date": "2026-12-24"})]
+		replies.append(
+			claude_response("Your role can't see sales totals.\n\nSource: your data\nNeeds: owner")
+		)
+		factory, client = claude_client(lambda **kwargs: replies.pop(0))
+		refused = {"error": lookups.NEEDS_ACCOUNTS}
+		with patch("anthropic.Anthropic", factory), patch.object(lookups, "run", return_value=refused):
+			result = api.ask("aaj ki sale kitni hui?")
+		[sent] = client.beta.messages.create.call_args_list[1].kwargs["messages"][-1]["content"]
+		self.assertTrue(sent["is_error"])
+		self.assertNotIn("Needs", result["answer"])
+		self.assertEqual(
+			frappe.db.get_value("Help Question", result["question_id"], "outcome"), "Needs someone else"
+		)
+
+	def test_lookups_stop_after_a_few_rounds(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		factory, client = claude_client(lambda **kwargs: tool_use_response("stock_level", {"item": "Kaju"}))
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(lookups, "run", return_value={"item": "Kaju", "total_in_stock": 5}),
+			patch("kordalo_help.assistant.requests.post", return_value=provider_response()),
+		):
+			result = api.ask("how do I make a quotation")
+		self.assertEqual(client.beta.messages.create.call_count, config.MAX_LOOKUP_ROUNDS + 1)
+		self.assertEqual(result["provider"], "groq")
+
+	def test_lookups_stay_within_the_time_budget(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		factory, client = claude_client(lambda **kwargs: claude_response())
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(config, "ANTHROPIC_TOTAL_SECONDS", 0),
+			patch("kordalo_help.assistant.requests.post", return_value=provider_response()),
+		):
+			result = api.ask("how do I make a quotation")
+		client.beta.messages.create.assert_not_called()
+		self.assertEqual(result["provider"], "groq")
+
+	def test_no_lookups_when_they_are_switched_off(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_lookups=0)
+		factory, client = claude_client(lambda **kwargs: claude_response())
+		with patch("anthropic.Anthropic", factory):
+			api.ask("how do I make a quotation")
+		request = client.beta.messages.create.call_args.kwargs
+		self.assertNotIn("tools", request)
+		self.assertNotIn("[Today is", request["messages"][-1]["content"])
+		self.assertNotIn("look up", request["system"][0]["text"])  # no rule for tools it hasn't got
+
+	def test_answers_have_no_pictures_and_only_links_within_kordalo(self):
+		# An answer can quote a name another person typed: it must not make the browser call out.
+		markdown = (
+			"Ali owes **Rs 500**. ![](https://x.example/?d=TOTALS) [here](https://x.example/steal) "
+			"[guide](/app/help/selling/quotation) [also](//x.example/p)"
+		)
+		html = render.answer_to_safe_html(markdown)
+		self.assertIn("<strong>Rs 500</strong>", html)
+		self.assertIn('href="/app/help/selling/quotation"', html)
+		self.assertNotIn("<img", html)
+		self.assertNotIn("x.example", html)
+		# A browser drops tabs and line breaks from a link: "/<tab>/x.example" would leave Kordalo.
+		for sneaky in ("/&#9;/x.example/p", "/&#10;/x.example/p", "/&#13;\\x.example/p", "/\\x.example/p"):
+			self.assertNotIn("x.example", render.answer_to_safe_html(f'<a href="{sneaky}">x</a>'), sneaky)
+
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		factory, _ = claude_client(lambda **kwargs: claude_response(markdown + "\n\nSource: your data"))
+		with patch("anthropic.Anthropic", factory):
+			result = api.ask("how much does Ali owe?")
+		self.assertNotIn("<img", result["answer_html"])
+		self.assertNotIn("x.example", result["answer_html"])
+
+	def test_other_providers_get_no_earlier_answers_while_lookups_are_on(self):
+		history = json.dumps(
+			[
+				{"role": "user", "content": "how much does Ali owe?"},
+				{"role": "assistant", "content": "Ali owes Rs 45,000."},
+			]
+		)
+		for lookups_on in (1, 0):
+			self.reset_counters()
+			self.enable_ai(
+				anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq", help_ai_lookups=lookups_on
+			)
+			factory, _ = claude_client(lambda **kwargs: claude_response(text="", stop_reason="refusal"))
+			with (
+				patch("anthropic.Anthropic", factory),
+				patch("kordalo_help.assistant.requests.post", return_value=provider_response()) as post,
+			):
+				result = api.ask("how do I make a quotation", history=history)
+			self.assertEqual(result["provider"], "groq")
+			sent = json.dumps(post.call_args.kwargs["json"]["messages"])
+			self.assertIn("how much does Ali owe?", sent)
+			if lookups_on:
+				self.assertNotIn("45,000", sent)  # the earlier answer may hold their numbers
+			else:
+				self.assertIn("45,000", sent)
+
+	def test_lookups_are_recorded_even_when_every_provider_fails(self):
+		import anthropic
+
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		replies = [tool_use_response("customer_balance", {"customer": "Ali"})]
+
+		def create(**kwargs):
+			if replies:
+				return replies.pop(0)
+			raise anthropic.RateLimitError(
+				"slow down", response=MagicMock(status_code=429, headers={}), body=None
+			)
+
+		factory, _ = claude_client(create)
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(lookups, "run", return_value={"customer": "CUST-1"}),
+			patch("kordalo_help.assistant.requests.post") as post,
+		):
+			result = api.ask("zzz qqq xxyyzz Ali")  # no guide matches, so groq can't help either
+		post.assert_not_called()
+		self.assertEqual(result["error"], "unavailable")
+		[row] = self.questions()
+		self.assertEqual(row.outcome, "Unavailable")
+		self.assertEqual(frappe.db.get_value("Help Question", row.name, "lookups"), "customer balance: Ali")
+
+	def test_after_a_lookup_another_providers_answer_is_judged_on_its_own(self):
+		import anthropic
+
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		replies = [tool_use_response("customer_balance", {"customer": "Ali"})]
+
+		def create(**kwargs):
+			if replies:
+				return replies.pop(0)
+			raise anthropic.APIConnectionError(request=MagicMock())
+
+		factory, _ = claude_client(create)
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(lookups, "run", return_value={"customer": "CUST-1"}),
+			patch(
+				"kordalo_help.assistant.requests.post",
+				return_value=provider_response("Not in the guides.\n\nSource: none"),
+			),
+		):
+			result = api.ask("how do I make a quotation")
+		self.assertEqual(result["provider"], "groq")
+		[row] = self.questions()
+		self.assertEqual(row.outcome, "Not covered")  # groq's answer had no data in it
+		self.assertEqual(frappe.db.get_value("Help Question", row.name, "lookups"), "customer balance: Ali")
+
+	def test_echoable_leaves_out_what_came_before_a_fallback(self):
+		from types import SimpleNamespace
+
+		blocks = [
+			SimpleNamespace(type=t)
+			for t in ("thinking", "tool_use", "text", "fallback", "thinking", "text", "tool_use")
+		]
+		self.assertEqual(
+			[b.type for b in assistant.echoable(blocks)],
+			["text", "fallback", "thinking", "text", "tool_use"],
+		)
+		plain = [SimpleNamespace(type=t) for t in ("thinking", "tool_use")]
+		self.assertEqual(assistant.echoable(plain), plain)
 
 
 class TestRomanUrdu(IntegrationTestCase):
