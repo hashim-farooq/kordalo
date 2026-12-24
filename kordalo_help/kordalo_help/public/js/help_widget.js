@@ -14,6 +14,10 @@
 			frappe.call({ method: `kordalo_help.api.${method}`, args, type: type || "GET" })
 		).then((r) => r.message);
 	const esc = (text) => frappe.utils.escape_html(text == null ? "" : String(text));
+	// While the assistant writes, the server sends the answer so far as "kordalo_help_answer"
+	// realtime events, tagged with the id this tab chose for the question (kordalo_help.api.ask).
+	const STREAM_EVENT = "kordalo_help_answer";
+	const new_stream_id = () => "kh" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
 	// The last red or orange message Kordalo showed: { text, at }. It is sent only with the next
 	// question, and the person sees it in the panel and can remove it first.
@@ -245,6 +249,19 @@
 			});
 			this.update_visibility();
 			frappe.router && frappe.router.on("change", () => this.update_visibility());
+			if (frappe.realtime) frappe.realtime.on(STREAM_EVENT, (data) => this.show_progress(data));
+		}
+
+		// The answer so far, shown in the "Thinking…" bubble until the full answer arrives.
+		show_progress(data) {
+			const pending = this.messages.find((m) => m.role === "pending");
+			if (!pending || !data || !pending.stream_id || data.id !== pending.stream_id) return;
+			pending.text = typeof data.text === "string" ? data.text : "";
+			pending.looking_up = !!data.looking_up;
+			const $pending = this.$log.find(".kh-pending");
+			if (!$pending.length) return;
+			$pending.replaceWith(this.render_message(pending));
+			this.$log.scrollTop(this.$log.get(0).scrollHeight);
 		}
 
 		// The chat is kept for this tab and this person only: after a logout, the next person to log
@@ -263,12 +280,11 @@
 
 		save() {
 			try {
+				// A question still waiting for its answer is not kept: after a reload it never comes.
+				const kept = this.messages.filter((m) => m.role !== "pending");
 				sessionStorage.setItem(
 					STORE,
-					JSON.stringify({
-						user: frappe.session.user,
-						messages: this.messages.slice(-MAX_HISTORY * 2),
-					})
+					JSON.stringify({ user: frappe.session.user, messages: kept.slice(-MAX_HISTORY * 2) })
 				);
 			} catch (e) {
 				// Storage may be unavailable (private window); the chat still works for this page.
@@ -412,8 +428,14 @@
 					: "";
 				return `<div class="kh-bubble kh-user">${esc(m.content)}${note}</div>`;
 			}
-			if (m.role === "pending")
-				return `<div class="kh-bubble kh-bot kh-muted">${__("Thinking…")}</div>`;
+			if (m.role === "pending") {
+				// Plain text while it is written; the full answer replaces it, formatted.
+				if (m.text)
+					return `<div class="kh-bubble kh-bot kh-pending kh-streaming">${esc(m.text)}</div>`;
+				return `<div class="kh-bubble kh-bot kh-muted kh-pending">${
+					m.looking_up ? __("Checking your data…") : __("Thinking…")
+				}</div>`;
+			}
 			if (m.role === "error") return `<div class="kh-bubble kh-error">${esc(m.content)}</div>`;
 			const sources = (m.sources || [])
 				.map(
@@ -439,9 +461,10 @@
 				.map((m) => ({ role: m.role, content: m.content }));
 			const error = this.fresh_error();
 			last_error = null; // sent once, with this question
+			const stream_id = new_stream_id();
 			this.messages.push(
 				{ role: "user", content: question, error: error ? error.text : "" },
-				{ role: "pending" }
+				{ role: "pending", stream_id }
 			);
 			this.$input.val("");
 			this.busy = true;
@@ -453,6 +476,7 @@
 					history: JSON.stringify(history),
 					screen: screen_name(),
 					screen_error: error ? error.text : "",
+					stream_id,
 				},
 				"POST"
 			)

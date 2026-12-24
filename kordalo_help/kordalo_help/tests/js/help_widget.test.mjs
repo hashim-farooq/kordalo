@@ -89,6 +89,7 @@ function boot({
     args ? text.replace(/\{(\d+)\}/g, (_, i) => args[i]) : text;
   const calls = [];
   const shown = [];
+  const listeners = {};
 
   function respond(method) {
     if (method === "ask" && ask_fails)
@@ -140,6 +141,12 @@ function boot({
           .replace(/"/g, "&quot;"),
     },
     get_route: () => route,
+    // Frappe's realtime client (Socket.IO); emit() below plays a server event.
+    realtime: {
+      on(event, fn) {
+        (listeners[event] = listeners[event] || []).push(fn);
+      },
+    },
     // Frappe's router; path_on_screen is the address without the app or workspace part.
     router: path_on_screen
       ? { on() {}, path_on_screen: () => path_on_screen }
@@ -234,7 +241,10 @@ function boot({
     await until(() => !widget.busy);
     await tick();
   }
+  const emit = (event, data) =>
+    (listeners[event] || []).forEach((fn) => fn(data));
   return {
+    emit,
     window,
     $,
     widget,
@@ -290,6 +300,45 @@ describe("Help tab", () => {
     } finally {
       [same, next, old].forEach((other) => other.window.close());
     }
+  });
+
+  it("shows the answer while it is written, as plain text, then the full answer", async () => {
+    t.window.close();
+    t = boot({ delays: { ask: 150 } });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    t.widget.$input.val("how much does Ali owe?");
+    t.widget.ask();
+    const [{ stream_id }] = t.asked();
+    assert.match(stream_id, /^[A-Za-z0-9_-]{8,64}$/);
+    const bubble = () => t.panel().querySelector(".kh-pending");
+    t.emit("kordalo_help_answer", {
+      id: stream_id,
+      text: "",
+      looking_up: true,
+    });
+    assert.equal(bubble().textContent, "Checking your data…");
+    const sneaky = "Ali owes <img src=x onerror=alert(1)> Rs";
+    t.emit("kordalo_help_answer", { id: stream_id, text: sneaky });
+    assert.equal(bubble().textContent, sneaky);
+    assert.equal(t.panel().querySelector(".kh-panel-log img"), null);
+    t.emit("kordalo_help_answer", { id: "another-tab-1234", text: "Not this" });
+    assert.equal(bubble().textContent, sneaky);
+    await until(() => !t.widget.busy);
+    await tick();
+    assert.equal(bubble(), null);
+    const log = () => t.panel().querySelector(".kh-panel-log").textContent;
+    assert.ok(log().includes("Do this."), log());
+    t.emit("kordalo_help_answer", { id: stream_id, text: "late" });
+    assert.ok(!log().includes("late"), log());
+    // Only finished questions are kept for the tab.
+    const kept = JSON.parse(
+      t.window.sessionStorage.getItem("kordalo-help-chat")
+    );
+    assert.deepEqual(
+      kept.messages.map((m) => m.role),
+      ["user", "assistant"]
+    );
   });
 
   it("never puts a record's name in the screen it sends", async () => {

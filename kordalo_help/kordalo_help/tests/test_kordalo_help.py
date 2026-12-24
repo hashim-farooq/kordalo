@@ -148,9 +148,46 @@ def tool_use_response(name: str, arguments: dict, call_id: str = "t1"):
 	)
 
 
+class FakeStream:
+	"""Like the SDK's message stream: a text event per half of each text block, then the message."""
+
+	def __init__(self, response):
+		self.response = response
+		self.closed = False
+
+	def __enter__(self):
+		return self
+
+	def __exit__(self, *exc):
+		return False
+
+	def close(self):
+		self.closed = True  # (also how a test plays the watchdog shutting the socket down)
+
+	def __iter__(self):
+		from types import SimpleNamespace
+
+		# A response may give its own events (e.g. a fallback partway through).
+		yield from getattr(self.response, "events", [])
+		for block in [] if hasattr(self.response, "events") else self.response.content:
+			if block.type == "text":
+				half = len(block.text) // 2
+				for piece in (block.text[:half], block.text[half:]):
+					if self.closed:  # like httpx reading a closed response
+						raise RuntimeError("the stream was closed")
+					yield SimpleNamespace(type="text", text=piece, replayed=None)
+
+	def get_final_message(self):
+		return self.response
+
+
 def claude_client(create):
 	client = MagicMock()
 	client.beta.messages.create.side_effect = create
+	# Answers are streamed. Each request also goes through `create`, so tests read what was sent there.
+	client.beta.messages.stream.side_effect = lambda **kwargs: FakeStream(
+		client.beta.messages.create(**kwargs)
+	)
 	client.with_options.return_value = client  # per-request timeouts use the same client
 	return MagicMock(return_value=client), client
 
@@ -1120,6 +1157,183 @@ class TestKordaloHelp(IntegrationTestCase):
 		)
 		plain = [SimpleNamespace(type=t) for t in ("thinking", "tool_use")]
 		self.assertEqual(assistant.echoable(plain), plain)
+
+	# ------------------------------------------------------------ the answer shows as it is written
+
+	def published(self, publish) -> list[dict]:
+		# (Saving the Help Question sends Frappe's own doc_update and list_update events too.)
+		calls = [c for c in publish.call_args_list if c.args and c.args[0] == assistant.STREAM_EVENT]
+		for call in calls:
+			self.assertEqual(call.kwargs, {"user": frappe.session.user})  # only the asker's own tabs
+		return [call.args[1] for call in calls]
+
+	def test_the_answer_shows_in_the_askers_tab_as_it_is_written(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		replies = [
+			tool_use_response("customer_balance", {"customer": "Ali"}),
+			claude_response("Ali owes you Rs 500.\n\nSource: your data"),
+		]
+		factory, _ = claude_client(lambda **kwargs: replies.pop(0))
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(lookups, "run", return_value={"balances": []}),
+			patch.object(config, "STREAM_EVERY_SECONDS", 0),
+			patch("kordalo_help.assistant.frappe.publish_realtime") as publish,
+		):
+			result = api.ask("how much does Ali owe?", stream_id="kh-tab-0001")
+		sent = self.published(publish)
+		self.assertEqual(sent[0], {"id": "kh-tab-0001", "text": "", "looking_up": True})
+		self.assertEqual([m["id"] for m in sent], ["kh-tab-0001"] * len(sent))
+		self.assertEqual(len(sent), 3)  # looking up, then the answer in two pieces
+		self.assertTrue(result["answer"].startswith(sent[1]["text"]))
+		self.assertEqual(sent[-1]["text"], result["answer"])
+
+	def test_a_declined_part_is_taken_back_when_a_fallback_model_takes_over(self):
+		from types import SimpleNamespace as Event
+
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		answer = "Click **New**.\n\nSource: Make a Quotation"
+		response = claude_response(answer)
+		response.events = [
+			Event(type="content_block_start"),
+			Event(type="text", text="Declined par", replayed=None),
+			Event(type="content_block_stop", incomplete=True),  # left out of the answer
+			Event(type="content_block_start"),  # the fallback block
+			Event(type="content_block_stop", incomplete=False),
+			Event(type="content_block_start"),
+			Event(type="text", text=answer, replayed=None),
+			Event(type="content_block_stop", incomplete=False),
+		]
+		factory, _ = claude_client(lambda **kwargs: response)
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(config, "STREAM_EVERY_SECONDS", 0),
+			patch("kordalo_help.assistant.frappe.publish_realtime") as publish,
+		):
+			result = api.ask("how do I make a quotation", stream_id="kh-tab-0004")
+		shown = [m["text"] for m in self.published(publish)]
+		self.assertEqual(shown, ["Declined par", "", answer])
+		self.assertEqual(result["answer"], answer)
+
+	def test_no_stream_without_a_proper_id(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		factory, _ = claude_client(lambda **kwargs: claude_response())
+		for n, stream_id in enumerate((None, "", "short", "<b>x</b>-not-an-id", "x" * 65, "kh-tab-0001\n")):
+			with (
+				patch("anthropic.Anthropic", factory),
+				patch("kordalo_help.assistant.frappe.publish_realtime") as publish,
+			):
+				api.ask(f"how do I make a quotation {n}", stream_id=stream_id)
+			self.assertEqual(self.published(publish), [])
+
+	def test_a_failed_answer_is_taken_back_before_the_next_provider(self):
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		factory, _ = claude_client(lambda **kwargs: claude_response("Half an ans", stop_reason="refusal"))
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(config, "STREAM_EVERY_SECONDS", 0),
+			patch("kordalo_help.assistant.frappe.publish_realtime") as publish,
+			patch("kordalo_help.assistant.requests.post", return_value=provider_response()),
+		):
+			result = api.ask("how do I make a quotation", stream_id="kh-tab-0002")
+		self.assertEqual(result["provider"], "groq")
+		self.assertEqual(self.published(publish)[-1], {"id": "kh-tab-0002", "text": ""})
+
+	def test_the_needs_line_never_shows_while_written(self):
+		answer = "Now ask your owner.\nNeat.\n\nSource: Roles\nNeeds: owner"
+		visible = "Now ask your owner.\nNeat.\n\nSource: Roles"
+		with (
+			patch.object(config, "STREAM_EVERY_SECONDS", 0),
+			patch("kordalo_help.assistant.frappe.publish_realtime") as publish,
+		):
+			stream = assistant.AnswerStream("kh-tab-0003", frappe.session.user)
+			for character in answer:
+				stream.add(character)
+		shown = [m["text"] for m in self.published(publish)]
+		self.assertEqual(len(shown), len(answer))
+		for text in shown:
+			self.assertTrue(visible.startswith(text), text)  # never more than the visible answer
+		self.assertEqual(shown[-1], visible)
+		self.assertIn("Neat.", shown[-10])
+
+	def test_a_stalled_or_slow_stream_ends_in_time(self):
+		import anthropic
+
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		factory, client = claude_client(lambda **kwargs: claude_response())
+		with patch("anthropic.Anthropic", factory):
+			api.ask("how do I make a quotation")
+		timeout = client.with_options.call_args.kwargs["timeout"]
+		self.assertIsInstance(timeout, anthropic.Timeout)
+		self.assertEqual(timeout.read, config.STREAM_GAP_SECONDS)
+		self.reset_counters()
+		clock = iter(range(0, 10_000, 60))  # a minute passes between events
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch("kordalo_help.assistant.monotonic", side_effect=lambda: next(clock)),
+		):
+			result = api.ask("how do I make a quotation please")
+		self.assertEqual(result["error"], "unavailable")
+
+	def test_a_quiet_stream_is_cut_off_at_the_deadline(self):
+		# Pings keep a stream open while Claude thinks, so no event comes to check the time: the
+		# watchdog closes the stream when the time is up.
+		import itertools
+
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		started = []
+
+		class Watchdog:
+			def __init__(self, seconds, function, args):
+				self.seconds, self.function, self.args = seconds, function, args
+				self.daemon, self.cancelled = False, False
+				started.append(self)
+
+			def start(self):
+				# The time is up before Claude's first word: the socket is shut down, so the next
+				# read fails.
+				[answer] = self.args
+				answer.close()
+
+			def cancel(self):
+				self.cancelled = True
+
+		factory, _ = claude_client(lambda **kwargs: claude_response())
+		# The clock reads 0 until the stream is open, then the time is long gone.
+		clock = itertools.chain([0, 0, 0, 0], itertools.repeat(1000))
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch("kordalo_help.assistant.threading.Timer", Watchdog),
+			patch("kordalo_help.assistant.monotonic", side_effect=clock),
+			patch("kordalo_help.assistant.requests.post") as post,
+		):
+			result = api.ask("how do I make a quotation")
+		self.assertEqual(result["error"], "unavailable")
+		post.assert_not_called()  # no time left for another provider
+		[watchdog] = started
+		self.assertEqual(watchdog.seconds, config.ANTHROPIC_TOTAL_SECONDS)
+		self.assertIs(watchdog.function, assistant._stop_reading)
+		self.assertTrue(watchdog.daemon)
+		self.assertTrue(watchdog.cancelled)
+
+	def test_the_watchdog_shuts_the_socket_down_and_never_closes_it(self):
+		# Closing it from the watchdog's thread would free its number for another request on the
+		# worker while the reading thread still waits on it.
+		import socket
+		from types import SimpleNamespace
+
+		mine, theirs = socket.socketpair()
+		try:
+			stream = SimpleNamespace(get_extra_info=lambda info: mine if info == "socket" else None)
+			answer = SimpleNamespace(response=SimpleNamespace(extensions={"network_stream": stream}))
+			assistant._stop_reading(answer)
+			mine.settimeout(1)
+			self.assertEqual(mine.recv(10), b"")  # a blocked read wakes at once
+			self.assertNotEqual(mine.fileno(), -1)  # still open: the reading thread closes it
+			assistant._stop_reading(SimpleNamespace())  # no socket to reach: nothing happens
+		finally:
+			mine.close()
+			theirs.close()
 
 
 class TestRomanUrdu(IntegrationTestCase):
