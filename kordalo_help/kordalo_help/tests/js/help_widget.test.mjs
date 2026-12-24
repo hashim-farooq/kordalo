@@ -5,7 +5,8 @@
 // CI installs jsdom and jquery into a temporary folder (the repo's package.json is regenerated from
 // upstream) and points NODE_PATH at it:
 //   npm install --prefix /tmp/help-js jsdom@24.1.3 jquery@3.7.1
-//   NODE_PATH=/tmp/help-js/node_modules node --test kordalo_help/kordalo_help/tests/js/
+//   NODE_PATH=/tmp/help-js/node_modules node --test "kordalo_help/kordalo_help/tests/js/*.test.mjs"
+// (a glob, not the folder: Node 24 loads a folder argument as a module).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -26,8 +27,24 @@ const SOURCE = fs.readFileSync(
 );
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+// Waits for a condition instead of a fixed time, so a slow (cold) run behaves like a fast one.
+async function until(condition, ms = 3000) {
+  const end = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > end) return false;
+    await tick();
+  }
+  return true;
+}
 
-function boot({ answer = "Do this.", enabled = true } = {}) {
+// ask_reply replaces the server's answer (e.g. { error: "unavailable" }); ask_fails makes the request
+// fail the way Frappe shows it: a red message, then the rejected request.
+function boot({
+  answer = "Do this.",
+  enabled = true,
+  ask_reply = null,
+  ask_fails = false,
+} = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/app/sales-invoice/ACC-SINV-0001",
     runScripts: "outside-only",
@@ -57,7 +74,7 @@ function boot({ answer = "Do this.", enabled = true } = {}) {
       const method = opts.method.split(".").pop();
       const replies = {
         status: { enabled, daily_limit: 50, remaining: 49 },
-        ask: {
+        ask: ask_reply || {
           answer,
           answer_html: `<p>${answer}</p>`,
           sources: [],
@@ -68,7 +85,17 @@ function boot({ answer = "Do this.", enabled = true } = {}) {
         search: [],
       };
       const deferred = $.Deferred();
-      setTimeout(() => deferred.resolve({ message: replies[method] }), 0);
+      setTimeout(() => {
+        if (method === "ask" && ask_fails) {
+          window.frappe.msgprint({
+            message: "Internal Server Error",
+            indicator: "red",
+          });
+          deferred.reject({ status: 500 });
+        } else {
+          deferred.resolve({ message: replies[method] });
+        }
+      }, 0);
       return deferred.promise();
     },
     // Kordalo's own message functions: they must still run after Help starts watching them.
@@ -93,20 +120,25 @@ function boot({ answer = "Do this.", enabled = true } = {}) {
   const panel = () => window.document.querySelector(".kh-panel");
   const asked = () =>
     calls.filter((c) => c.method.endsWith(".ask")).map((c) => c.args);
+  const searched = () =>
+    calls.filter((c) => c.method.endsWith(".search")).map((c) => c.args);
+  const dot = () =>
+    window.document.querySelector(".kh-tab").classList.contains("kh-tab-alert");
   async function ask(question) {
     widget.$input.val(question);
     widget.ask();
-    await tick();
+    await until(() => !widget.busy);
     await tick();
   }
-  return { window, $, widget, panel, asked, ask, shown };
+  return { window, $, widget, panel, asked, searched, dot, ask, shown };
 }
 
 describe("Help tab", () => {
   let t;
-  beforeEach(() => {
+  beforeEach(async () => {
     t = boot();
     t.widget.toggle(true);
+    await until(() => t.widget.status); // the panel asks once whether the assistant is on
   });
   // Closing the window clears its timers (the widget keeps a 10-minute one for the red dot).
   afterEach(() => t.window.close());
@@ -169,8 +201,7 @@ describe("Help tab", () => {
       indicator: "orange",
     });
     t.panel().querySelector(".kh-panel-error-explain").click();
-    await tick();
-    await tick();
+    await until(() => t.asked().length && !t.widget.busy);
     const [args] = t.asked();
     assert.equal(args.screen_error, "Price is not set for the item.");
     assert.equal(
@@ -239,5 +270,108 @@ describe("Help tab", () => {
       t.shown.map((m) => (typeof m === "string" ? m : m.message)),
       ["Missing Fields", "Saved", "Copied", "Done"]
     );
+  });
+
+  it("keeps Frappe's list items and line breaks apart", async () => {
+    // Exactly how Frappe builds "Missing Fields" (frappe/public/js/frappe/form/save.js).
+    t.window.frappe.msgprint({
+      title: "Missing Fields",
+      indicator: "red",
+      message:
+        "Please fill the following mandatory fields before saving:<br><br><ul><li>Customer</li><li>Posting Date</li></ul>",
+    });
+    await t.ask("why?");
+    assert.equal(
+      t.asked()[0].screen_error,
+      "Missing Fields: Please fill the following mandatory fields before saving: • Customer • Posting Date"
+    );
+    t.window.frappe.msgprint({
+      message: "Row #1: Not enough stock<br>Item Kaju<br>Warehouse Stores",
+      indicator: "red",
+    });
+    await t.ask("and this?");
+    assert.equal(
+      t.asked()[1].screen_error,
+      "Row #1: Not enough stock Item Kaju Warehouse Stores"
+    );
+  });
+
+  it("keeps a real error that appears while a question is being answered", async () => {
+    t.widget.$input.val("how do I save?");
+    t.widget.ask();
+    t.window.frappe.msgprint({
+      message: "Missing Fields: Customer",
+      indicator: "red",
+    });
+    await until(() => !t.widget.busy);
+    assert.equal(t.panel().querySelector(".kh-panel-error").hidden, false);
+    await t.ask("why?");
+    assert.equal(t.asked()[1].screen_error, "Missing Fields: Customer");
+  });
+});
+
+describe("Help tab, other server replies", () => {
+  let t;
+  afterEach(() => t && t.window.close());
+
+  it("shows the red dot without the panel ever being opened", async () => {
+    t = boot();
+    t.window.frappe.msgprint({
+      message: "Missing Fields: Customer",
+      indicator: "red",
+    });
+    assert.equal(await until(() => t.dot()), true);
+  });
+
+  it("offers nothing where the assistant is off", async () => {
+    t = boot({ enabled: false });
+    t.window.frappe.msgprint({
+      message: "Missing Fields: Customer",
+      indicator: "red",
+    });
+    // Before the server has said whether the assistant is on, nothing is offered...
+    assert.equal(t.dot(), false);
+    t.widget.toggle(true);
+    assert.equal(t.panel().querySelector(".kh-panel-error").hidden, true);
+    assert.equal(t.dot(), false);
+    // ...and once it says "off", still nothing.
+    await until(() => t.widget.status);
+    await tick();
+    assert.equal(t.dot(), false);
+    assert.equal(t.panel().querySelector(".kh-panel-error").hidden, true);
+  });
+
+  it("when no provider can answer, searches the guides for the error, not the canned question", async () => {
+    t = boot({
+      ask_reply: {
+        error: "unavailable",
+        message: "Not available",
+        answer: "",
+        sources: [],
+      },
+    });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    t.window.frappe.msgprint({
+      message: "Price is not set for the item",
+      indicator: "orange",
+    });
+    t.panel().querySelector(".kh-panel-error-explain").click();
+    await until(() => t.searched().length);
+    assert.deepEqual(
+      t.searched().map((a) => a.query),
+      ["Price is not set for the item"]
+    );
+  });
+
+  it("does not offer the Help request's own failure as the person's error", async () => {
+    t = boot({ ask_fails: true });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await t.ask("how do I save?");
+    assert.equal(t.panel().querySelector(".kh-panel-error").hidden, true);
+    assert.equal(t.dot(), false);
+    const log = t.panel().querySelector(".kh-panel-log").textContent;
+    assert.ok(log.includes("Something went wrong"), log);
   });
 });

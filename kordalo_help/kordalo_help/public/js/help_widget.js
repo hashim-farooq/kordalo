@@ -22,20 +22,28 @@
 	function plain_text(html) {
 		// A DOMParser document is inert: no scripts run and no images load.
 		const doc = new DOMParser().parseFromString(String(html == null ? "" : html), "text/html");
+		// textContent runs lines and list items together ("Missing Fields" is "...saving:<br><br>
+		// <ul><li>Customer</li>..."), so mark them first.
+		doc.body.querySelectorAll("br").forEach((br) => br.replaceWith(" "));
+		doc.body.querySelectorAll("li").forEach((li) => li.prepend(" • "));
+		doc.body
+			.querySelectorAll("p, div, tr, td, th, ul, ol, table, h1, h2, h3, h4, h5, h6")
+			.forEach((el) => el.append(" "));
 		return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
 	}
 
 	function remember_error(message, title, indicator) {
 		if (!["red", "orange"].includes(String(indicator || "").toLowerCase())) return;
-		const widget = window.kordalo_help_widget;
-		if (widget && widget.busy) return; // a failed Help request is not the person's problem to explain
 		const text = plain_text(message);
 		if (!text) return;
 		const heading = plain_text(title);
 		const full = heading && !text.startsWith(heading) ? `${heading}: ${text}` : text;
 		last_error = { text: full.slice(0, MAX_ERROR_CHARS), at: Date.now() };
+		const widget = window.kordalo_help_widget;
 		if (widget) {
-			widget.render_error();
+			// Whether the assistant is on decides if the message is offered at all.
+			if (widget.status) widget.render_error();
+			else widget.load_status().then(() => widget.render_error());
 			setTimeout(() => widget.render_error(), ERROR_FRESH_MS + 1000);
 		}
 	}
@@ -187,18 +195,26 @@
 			this.$tab.attr("aria-expanded", String(open));
 			if (!open) return;
 			this.$panel.find(".kh-panel-screen").text(screen_name());
-			if (!this.status) {
-				api("status").then((status) => {
-					this.status = status;
-					this.render();
-				});
-			}
+			if (!this.status) this.load_status().then(() => this.render());
 			this.render();
 			setTimeout(() => this.$input.trigger("focus"), 50);
 		}
 
+		// Asks the server once whether the assistant is on (and how many questions are left).
+		load_status() {
+			if (this.status) return Promise.resolve(this.status);
+			if (!this.status_request) {
+				this.status_request = api("status")
+					.then((status) => (this.status = status))
+					.catch(() => null)
+					.finally(() => (this.status_request = null));
+			}
+			return this.status_request;
+		}
+
 		fresh_error() {
-			const enabled = !this.status || this.status.enabled;
+			// Only offered while the assistant is known to be on: with it off there is nobody to ask.
+			const enabled = Boolean(this.status && this.status.enabled);
 			return enabled && last_error && Date.now() - last_error.at < ERROR_FRESH_MS ? last_error : null;
 		}
 
@@ -284,6 +300,7 @@
 			this.$input.val("");
 			this.busy = true;
 			this.render();
+			const started = Date.now();
 			api(
 				"ask",
 				{
@@ -299,7 +316,8 @@
 					if (r.error === "unavailable") {
 						this.status = { ...(this.status || {}), enabled: false };
 						this.messages.pop();
-						return this.search(question);
+						// With an error attached, its words find the right guide better than the question.
+						return this.search(question, error ? error.text : question);
 					}
 					this.messages.push(
 						r.error
@@ -314,6 +332,9 @@
 					this.status = { ...(this.status || {}), enabled: r.enabled, remaining: r.remaining };
 				})
 				.catch(() => {
+					// Frappe shows this request's own failure as a red message just before this runs;
+					// that is not an error of the person's to explain.
+					if (last_error && last_error.at >= started) last_error = null;
 					this.messages = this.messages.filter((m) => m.role !== "pending");
 					this.messages.push({
 						role: "error",
@@ -327,10 +348,10 @@
 				});
 		}
 
-		search(question) {
+		search(question, query = question) {
 			this.messages.push({ role: "user", content: question });
 			this.$input.val("");
-			api("search", { query: question }).then((results) => {
+			api("search", { query }).then((results) => {
 				const found = (results || []).slice(0, 4);
 				this.messages.push({
 					role: "assistant",
