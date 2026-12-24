@@ -838,6 +838,8 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertNotIn(">", note)
 		self.assertIn("wrong", note)
 
+		# Someone else can't change it: back to Helpful, then try as another user.
+		api.feedback(question_id, helpful=1)
 		with self.assertRaises(frappe.DoesNotExistError):
 			api.feedback("no-such-question", helpful=1)
 		frappe.set_user("kh_limited@example.com")
