@@ -167,7 +167,9 @@ class FakeStream:
 	def __iter__(self):
 		from types import SimpleNamespace
 
-		for block in self.response.content:
+		# A response may give its own events (e.g. a fallback partway through).
+		yield from getattr(self.response, "events", [])
+		for block in [] if hasattr(self.response, "events") else self.response.content:
 			if block.type == "text":
 				half = len(block.text) // 2
 				for piece in (block.text[:half], block.text[half:]):
@@ -1185,6 +1187,33 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertEqual(len(sent), 3)  # looking up, then the answer in two pieces
 		self.assertTrue(result["answer"].startswith(sent[1]["text"]))
 		self.assertEqual(sent[-1]["text"], result["answer"])
+
+	def test_a_declined_part_is_taken_back_when_a_fallback_model_takes_over(self):
+		from types import SimpleNamespace as Event
+
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		answer = "Click **New**.\n\nSource: Make a Quotation"
+		response = claude_response(answer)
+		response.events = [
+			Event(type="content_block_start"),
+			Event(type="text", text="Declined par", replayed=None),
+			Event(type="content_block_stop", incomplete=True),  # left out of the answer
+			Event(type="content_block_start"),  # the fallback block
+			Event(type="content_block_stop", incomplete=False),
+			Event(type="content_block_start"),
+			Event(type="text", text=answer, replayed=None),
+			Event(type="content_block_stop", incomplete=False),
+		]
+		factory, _ = claude_client(lambda **kwargs: response)
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(config, "STREAM_EVERY_SECONDS", 0),
+			patch("kordalo_help.assistant.frappe.publish_realtime") as publish,
+		):
+			result = api.ask("how do I make a quotation", stream_id="kh-tab-0004")
+		shown = [m["text"] for m in self.published(publish)]
+		self.assertEqual(shown, ["Declined par", "", answer])
+		self.assertEqual(result["answer"], answer)
 
 	def test_no_stream_without_a_proper_id(self):
 		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)

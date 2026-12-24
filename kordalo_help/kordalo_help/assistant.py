@@ -227,6 +227,13 @@ class AnswerStream:
 			lines.pop()
 		return "\n".join(lines).rstrip()
 
+	def cut(self, at: int) -> None:
+		"""Take back what was shown from `at` on: a model declined partway and another took over, and
+		the declined part is left out of the answer."""
+		if len(self.text) > at:
+			self.text = self.text[:at]
+			self._send({"text": self.shown()})
+
 	def looking_up(self) -> None:
 		"""Claude asked for lookups: what it wrote first ("let me check") was not the answer."""
 		self.text = ""
@@ -313,12 +320,21 @@ def anthropic_completion(
 				watchdog.daemon = True
 				watchdog.start()
 				try:
+					block_start = 0
 					for event in answer:
 						if monotonic() > deadline:
 							raise ProviderError(provider.name, "ran out of time")
+						if not stream:
+							continue
+						if event.type == "content_block_start":
+							block_start = len(stream.text)
 						# Text marked "replayed" was already sent earlier in this response.
-						if stream and event.type == "text" and not getattr(event, "replayed", None):
+						elif event.type == "text" and not getattr(event, "replayed", None):
 							stream.add(event.text)
+						# A block left incomplete (a model declined partway; a fallback model takes
+						# over) is left out of the answer: take its text back.
+						elif event.type == "content_block_stop" and getattr(event, "incomplete", None):
+							stream.cut(block_start)
 					response = answer.get_final_message()
 				finally:
 					watchdog.cancel()
