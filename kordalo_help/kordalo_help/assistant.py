@@ -10,6 +10,7 @@ APIs tried in order.
 import hashlib
 import json
 import re
+import socket
 import threading
 from datetime import datetime, time, timedelta
 from time import monotonic
@@ -259,6 +260,18 @@ def answer_stream(stream_id: Any, user: str) -> AnswerStream | None:
 	return AnswerStream(stream_id, user) if STREAM_ID.fullmatch(stream_id) else None
 
 
+def _stop_reading(answer: Any) -> None:
+	"""Wake the thread reading `answer` (its time is up) by shutting the socket down. Never close it
+	from here: the reading thread is still blocked on the descriptor, and once closed its number can
+	be handed to another request on this worker's other threads, whose bytes the reader then gets.
+	The reading thread closes it itself on the way out."""
+	try:
+		sock = answer.response.extensions["network_stream"].get_extra_info("socket")
+		socket.socket.shutdown(sock, socket.SHUT_RDWR)
+	except Exception:
+		pass  # no socket to reach: the read timeout still ends a silent stream
+
+
 def echoable(content: list) -> list:
 	"""A response's content as it may be sent back. After a server-side fallback, the declined model's
 	thinking and tool calls before the (last) `fallback` block are left out; the block stays put."""
@@ -316,7 +329,7 @@ def anthropic_completion(
 			with client.with_options(timeout=timeout).beta.messages.stream(**request) as answer:
 				# A hard stop at the deadline: the API's pings keep a quiet stream (Claude thinking)
 				# from ever reaching the gap above.
-				watchdog = threading.Timer(max(0.0, deadline - monotonic()), answer.close)
+				watchdog = threading.Timer(max(0.0, deadline - monotonic()), _stop_reading, (answer,))
 				watchdog.daemon = True
 				watchdog.start()
 				try:
@@ -341,11 +354,13 @@ def anthropic_completion(
 		except ProviderError:
 			raise
 		except (anthropic.APITimeoutError, anthropic.APIConnectionError):
+			if monotonic() > deadline:  # stopped by the watchdog
+				raise ProviderError(provider.name, "ran out of time") from None
 			raise ProviderError(provider.name, "connection error or timeout") from None
 		except anthropic.APIStatusError as exc:
 			raise ProviderError(provider.name, f"HTTP {exc.status_code}", exc.status_code) from None
 		except Exception as exc:
-			if monotonic() > deadline:  # closed by the watchdog
+			if monotonic() > deadline:  # stopped by the watchdog
 				raise ProviderError(provider.name, "ran out of time") from None
 			raise ProviderError(provider.name, type(exc).__name__) from None
 

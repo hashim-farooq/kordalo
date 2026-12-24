@@ -162,7 +162,7 @@ class FakeStream:
 		return False
 
 	def close(self):
-		self.closed = True
+		self.closed = True  # (also how a test plays the watchdog shutting the socket down)
 
 	def __iter__(self):
 		from types import SimpleNamespace
@@ -1284,12 +1284,16 @@ class TestKordaloHelp(IntegrationTestCase):
 		started = []
 
 		class Watchdog:
-			def __init__(self, seconds, close):
-				self.seconds, self.close, self.daemon, self.cancelled = seconds, close, False, False
+			def __init__(self, seconds, function, args):
+				self.seconds, self.function, self.args = seconds, function, args
+				self.daemon, self.cancelled = False, False
 				started.append(self)
 
 			def start(self):
-				self.close()  # the time is up before Claude's first word
+				# The time is up before Claude's first word: the socket is shut down, so the next
+				# read fails.
+				[answer] = self.args
+				answer.close()
 
 			def cancel(self):
 				self.cancelled = True
@@ -1308,8 +1312,28 @@ class TestKordaloHelp(IntegrationTestCase):
 		post.assert_not_called()  # no time left for another provider
 		[watchdog] = started
 		self.assertEqual(watchdog.seconds, config.ANTHROPIC_TOTAL_SECONDS)
+		self.assertIs(watchdog.function, assistant._stop_reading)
 		self.assertTrue(watchdog.daemon)
 		self.assertTrue(watchdog.cancelled)
+
+	def test_the_watchdog_shuts_the_socket_down_and_never_closes_it(self):
+		# Closing it from the watchdog's thread would free its number for another request on the
+		# worker while the reading thread still waits on it.
+		import socket
+		from types import SimpleNamespace
+
+		mine, theirs = socket.socketpair()
+		try:
+			stream = SimpleNamespace(get_extra_info=lambda info: mine if info == "socket" else None)
+			answer = SimpleNamespace(response=SimpleNamespace(extensions={"network_stream": stream}))
+			assistant._stop_reading(answer)
+			mine.settimeout(1)
+			self.assertEqual(mine.recv(10), b"")  # a blocked read wakes at once
+			self.assertNotEqual(mine.fileno(), -1)  # still open: the reading thread closes it
+			assistant._stop_reading(SimpleNamespace())  # no socket to reach: nothing happens
+		finally:
+			mine.close()
+			theirs.close()
 
 
 class TestRomanUrdu(IntegrationTestCase):
