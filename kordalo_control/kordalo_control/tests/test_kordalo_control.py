@@ -243,9 +243,138 @@ class TestRemote(IntegrationTestCase):
 
 	def test_stats(self):
 		stats = remote.stats()
-		self.assertEqual(set(stats), {"setup_complete", "companies", "users", "last_active"})
+		self.assertEqual(
+			set(stats), {"setup_complete", "companies", "users", "last_active", "help_questions"}
+		)
 		self.assertTrue(stats["companies"])
 		self.assertNotIn("Administrator", [u["email"] for u in stats["users"]])
+
+	def test_help_questions_are_the_unanswered_ones_without_who_asked(self):
+		frappe.db.delete("Help Question")
+
+		def question(text, outcome="Answered", feedback="", days_ago=0):
+			doc = frappe.get_doc(
+				{"doctype": "Help Question", "question": text, "outcome": outcome, "feedback": feedback}
+			).insert(ignore_permissions=True)
+			if days_ago:
+				when = frappe.utils.add_days(frappe.utils.now_datetime(), -days_ago)
+				frappe.db.set_value("Help Question", doc.name, "creation", when, update_modified=False)
+			return doc.name
+
+		question("answered fine")
+		not_covered = question("send offers on whatsapp", "Not covered")
+		needs = question("change fiscal year", "Needs someone else")
+		thumbs_down = question("record a sale", feedback="Not helpful")
+		question("too old", "Not covered", days_ago=remote.HELP_QUESTION_DAYS + 1)
+
+		rows = remote.help_questions()
+		self.assertEqual({r["name"] for r in rows}, {not_covered, needs, thumbs_down})
+		for row in rows:
+			self.assertNotIn("owner", row)
+			self.assertIsInstance(row["creation"], str)
+		self.assertEqual(len(remote.stats()["help_questions"]), 3)
+		frappe.db.delete("Help Question")
+
+
+class TestHelpGaps(IntegrationTestCase):
+	"""Unanswered Help questions collected from client sites into the admin panel."""
+
+	def tearDown(self):
+		frappe.db.delete("Help Gap")
+		for name in frappe.get_all("Client Site", filters={"name": ["like", "kctest-%"]}, pluck="name"):
+			frappe.delete_doc("Client Site", name, force=True)
+		frappe.db.commit()
+
+	def gaps(self, site):
+		return frappe.get_all(
+			"Help Gap",
+			filters={"client_site": site},
+			fields=[
+				"name",
+				"remote_id",
+				"question",
+				"outcome",
+				"feedback",
+				"feedback_note",
+				"status",
+				"asked_on",
+			],
+			order_by="remote_id asc",
+		)
+
+	def test_refresh_collects_the_unanswered_questions(self):
+		doc, _ = insert_site("kctest-gaps")
+		stats = {
+			"companies": ["Acme"],
+			"users": [],
+			"help_questions": [
+				{
+					"name": "q1",
+					"question": "send offers on whatsapp",
+					"outcome": "Not covered",
+					"feedback": "",
+					"feedback_note": "",
+					"screen": "Customer list",
+					"screen_error": "",
+					"creation": "2026-12-20 10:00:00",
+				}
+			],
+		}
+		with (
+			patch("kordalo_control.api.bench.site_exists", return_value=True),
+			patch("kordalo_control.api.bench.execute", return_value=stats),
+		):
+			api.refresh_site(doc.name)
+		[gap] = self.gaps(doc.name)
+		self.assertEqual(
+			(gap.remote_id, gap.question, gap.outcome, gap.status),
+			("q1", "send offers on whatsapp", "Not covered", "Open"),
+		)
+		self.assertEqual(str(gap.asked_on), "2026-12-20 10:00:00")
+
+	def test_known_questions_are_updated_and_keep_their_status(self):
+		doc, _ = insert_site("kctest-gaps2")
+		first = [
+			{
+				"name": "q1",
+				"question": "record a sale",
+				"outcome": "Answered",
+				"feedback": "",
+				"creation": "2026-12-20 10:00:00",
+			}
+		]
+		self.assertEqual(api.store_help_questions(doc.name, first), 1)
+		[gap] = self.gaps(doc.name)
+		frappe.db.set_value("Help Gap", gap.name, "status", "Done")
+
+		later = [
+			{**first[0], "feedback": "Not helpful", "feedback_note": "I wanted the POS"},
+			{"name": "q2", "question": "x", "outcome": "<script>", "feedback": "maybe"},
+			{"question": "no id, skipped"},
+			"not a dict",
+		]
+		self.assertEqual(api.store_help_questions(doc.name, later), 1)
+		q1, q2 = self.gaps(doc.name)
+		self.assertEqual(
+			(q1.feedback, q1.feedback_note, q1.status), ("Not helpful", "I wanted the POS", "Done")
+		)
+		self.assertEqual((q2.outcome, q2.feedback), ("", ""))
+		self.assertEqual(api.store_help_questions(doc.name, "not a list"), 0)
+
+	def test_old_help_gaps_are_deleted(self):
+		doc, _ = insert_site("kctest-gaps3")
+		api.store_help_questions(
+			doc.name, [{"name": "old", "question": "old"}, {"name": "new", "question": "new"}]
+		)
+		old = frappe.db.get_value("Help Gap", {"remote_id": "old"})
+		long_ago = frappe.utils.add_days(frappe.utils.now_datetime(), -(api.HELP_GAP_RETENTION_DAYS + 1))
+		frappe.db.set_value("Help Gap", old, "creation", long_ago, update_modified=False)
+		api.delete_old_help_gaps()
+		self.assertEqual([g.remote_id for g in self.gaps(doc.name)], ["new"])
+
+	def test_only_system_managers_see_help_gaps(self):
+		self.assertTrue(frappe.has_permission("Help Gap", "read", user="Administrator"))
+		self.assertFalse(frappe.has_permission("Help Gap", "read", user="kc-nobody@example.com"))
 
 
 class TestBench(IntegrationTestCase):

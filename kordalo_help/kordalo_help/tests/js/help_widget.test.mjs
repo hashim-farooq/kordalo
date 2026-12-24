@@ -27,6 +27,8 @@ const SOURCE = fs.readFileSync(
 );
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+// Values built inside the jsdom window carry that realm's prototypes; compare plain copies.
+const plain = (value) => JSON.parse(JSON.stringify(value));
 // Waits for a condition instead of a fixed time, so a slow (cold) run behaves like a fast one.
 async function until(condition, ms = 3000) {
   const end = Date.now() + ms;
@@ -67,6 +69,7 @@ function boot({
   ask_fails = false,
   status_fails = 0,
   status_failure = "red",
+  feedback_fails = false,
   delays = {},
 } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -88,6 +91,7 @@ function boot({
       status_fails -= 1;
       return FAILURES[status_failure];
     }
+    if (method === "feedback" && feedback_fails) return FAILURES.red;
     const replies = {
       status: { enabled, daily_limit: 50, remaining: 49 },
       ask: ask_reply || {
@@ -97,8 +101,10 @@ function boot({
         error: null,
         enabled,
         remaining: 48,
+        question_id: "q-1",
       },
       search: [],
+      feedback: { ok: true },
     };
     return [200, { message: replies[method] }];
   }
@@ -207,13 +213,29 @@ function boot({
     calls.filter((c) => c.method.endsWith(".search")).map((c) => c.args);
   const dot = () =>
     window.document.querySelector(".kh-tab").classList.contains("kh-tab-alert");
+  const fed = () =>
+    calls.filter((c) => c.method.endsWith(".feedback")).map((c) => c.args);
+  const feedback_row = () =>
+    window.document.querySelector(".kh-panel-log .kh-feedback");
   async function ask(question) {
     widget.$input.val(question);
     widget.ask();
     await until(() => !widget.busy);
     await tick();
   }
-  return { window, $, widget, panel, asked, searched, dot, ask, shown };
+  return {
+    window,
+    $,
+    widget,
+    panel,
+    asked,
+    searched,
+    dot,
+    ask,
+    shown,
+    fed,
+    feedback_row,
+  };
 }
 
 describe("Help tab", () => {
@@ -390,6 +412,96 @@ describe("Help tab", () => {
     assert.equal(t.panel().querySelector(".kh-panel-error").hidden, false);
     await t.ask("why?");
     assert.equal(t.asked()[1].screen_error, "Missing Fields: Customer");
+  });
+});
+
+describe("Help tab, did this help?", () => {
+  let t;
+  afterEach(() => t && t.window.close());
+
+  it("asks whether the answer helped, and 👍 sends it", async () => {
+    t = boot();
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await t.ask("how do I sell on credit?");
+    assert.ok(t.feedback_row().textContent.includes("Did this help?"));
+    t.feedback_row().querySelector(".kh-feedback-up").click();
+    await until(() => t.fed().length);
+    assert.deepEqual(plain(t.fed()), [
+      { question_id: "q-1", helpful: 1, note: "" },
+    ]);
+    assert.ok(t.feedback_row().textContent.includes("Thanks"));
+    assert.equal(t.feedback_row().querySelector("button"), null);
+  });
+
+  it("👎 asks what they were trying to do, and sends the note", async () => {
+    t = boot();
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await t.ask("how do I sell on credit?");
+    t.feedback_row().querySelector(".kh-feedback-down").click();
+    const note = t.feedback_row().querySelector(".kh-feedback-note");
+    assert.ok(note, "a note box appears");
+    note.value = "  send the bill on WhatsApp ";
+    t.feedback_row().querySelector(".kh-feedback-send").click();
+    await until(() => t.fed().length);
+    assert.deepEqual(plain(t.fed()), [
+      { question_id: "q-1", helpful: 0, note: "send the bill on WhatsApp" },
+    ]);
+    assert.ok(t.feedback_row().textContent.includes("Thanks"));
+  });
+
+  it("Enter in the note sends it", async () => {
+    t = boot();
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await t.ask("how do I sell on credit?");
+    t.feedback_row().querySelector(".kh-feedback-down").click();
+    const note = t.feedback_row().querySelector(".kh-feedback-note");
+    note.value = "wrong steps";
+    note.dispatchEvent(
+      new t.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    );
+    await until(() => t.fed().length);
+    assert.equal(t.fed()[0].note, "wrong steps");
+    assert.equal(
+      t.asked().length,
+      1,
+      "Enter in the note doesn't ask a question"
+    );
+  });
+
+  it("offers the buttons again if sending fails", async () => {
+    t = boot({ feedback_fails: true });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await t.ask("how do I sell on credit?");
+    t.feedback_row().querySelector(".kh-feedback-up").click();
+    await until(() => t.fed().length);
+    await until(() => t.feedback_row().querySelector(".kh-feedback-up"));
+    assert.ok(t.feedback_row().querySelector(".kh-feedback-up"));
+    assert.equal(
+      t.panel().querySelector(".kh-panel-error").hidden,
+      true,
+      "Help's own failure isn't offered"
+    );
+  });
+
+  it("shows no buttons for answers that weren't kept (no question id)", async () => {
+    t = boot({
+      ask_reply: {
+        answer: "Hi",
+        answer_html: "<p>Hi</p>",
+        sources: [],
+        error: null,
+        enabled: true,
+        remaining: 4,
+      },
+    });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await t.ask("hi");
+    assert.equal(t.feedback_row(), null);
   });
 });
 

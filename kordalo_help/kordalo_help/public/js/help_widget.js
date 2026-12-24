@@ -193,6 +193,23 @@
 				this.render_error();
 				this.$input.trigger("focus");
 			});
+			// "Did this help?" under each answer: it tells the owner which answers need a better guide.
+			this.$log.on("click", ".kh-feedback-up", (e) => this.send_feedback(e, true));
+			this.$log.on("click", ".kh-feedback-down", (e) => {
+				const message = this.message_for(e);
+				if (!message) return;
+				message.feedback = "note";
+				this.save();
+				this.render();
+				this.$log.find(".kh-feedback-note").last().trigger("focus");
+			});
+			this.$log.on("click", ".kh-feedback-send", (e) => this.send_feedback(e, false));
+			this.$log.on("keydown", ".kh-feedback-note", (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					this.send_feedback(e, false);
+				}
+			});
 			this.update_visibility();
 			frappe.router && frappe.router.on("change", () => this.update_visibility());
 		}
@@ -274,12 +291,12 @@
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
 							: __(
-									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it."
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides."
 							  )
 					}</p>`
 				);
 			} else {
-				this.$log.html(this.messages.map((m) => this.render_message(m)).join(""));
+				this.$log.html(this.messages.map((m, i) => this.render_message(m, i)).join(""));
 				this.$log.scrollTop(this.$log.get(0).scrollHeight);
 			}
 			const left = this.status && this.status.enabled ? this.status.remaining : null;
@@ -289,7 +306,59 @@
 			this.render_error();
 		}
 
-		render_message(m) {
+		render_feedback(m, i) {
+			if (!m.question_id) return "";
+			if (m.feedback === "sent")
+				return `<div class="kh-feedback kh-muted">${__(
+					"Thanks, this helps improve the guides."
+				)}</div>`;
+			if (m.feedback === "note")
+				return `<div class="kh-feedback" data-index="${i}">
+					<input class="kh-feedback-note" type="text" maxlength="500" aria-label="${__(
+						"What were you trying to do?"
+					)}" placeholder="${__("What were you trying to do? (optional)")}">
+					<button class="btn btn-default btn-xs kh-feedback-send" type="button">${__("Send")}</button>
+				</div>`;
+			return `<div class="kh-feedback" data-index="${i}">
+				<span class="kh-muted">${__("Did this help?")}</span>
+				<button class="kh-feedback-up" type="button" aria-label="${__("Yes, it helped")}" title="${__(
+				"Yes, it helped"
+			)}">👍</button>
+				<button class="kh-feedback-down" type="button" aria-label="${__("No, it didn't help")}" title="${__(
+				"No, it didn't help"
+			)}">👎</button>
+			</div>`;
+		}
+
+		message_for(event) {
+			const index = Number($(event.target).closest(".kh-feedback").attr("data-index"));
+			const message = this.messages[index];
+			return message && message.role === "assistant" && message.question_id ? message : null;
+		}
+
+		send_feedback(event, helpful) {
+			const message = this.message_for(event);
+			if (!message || message.feedback === "sent") return;
+			const note = helpful
+				? ""
+				: ($(event.target).closest(".kh-feedback").find(".kh-feedback-note").val() || "").trim();
+			const before = message.feedback;
+			message.feedback = "sent";
+			this.save();
+			this.render();
+			api(
+				"feedback",
+				{ question_id: message.question_id, helpful: helpful ? 1 : 0, note },
+				"POST"
+			).catch(() => {
+				// Not sent: offer the buttons again.
+				message.feedback = before === "note" ? "note" : null;
+				this.save();
+				this.render();
+			});
+		}
+
+		render_message(m, i) {
 			if (m.role === "user") {
 				const note = m.error
 					? `<div class="kh-bubble-note">${__("With the message:")} “${esc(m.error)}”</div>`
@@ -310,7 +379,7 @@
 			// answer_html is rendered and sanitized on the server.
 			return `<div class="kh-bubble kh-bot">${m.html || esc(m.content)}${
 				sources ? `<div class="kh-panel-sources">${__("Guide")}: ${sources}</div>` : ""
-			}</div>`;
+			}${this.render_feedback(m, i)}</div>`;
 		}
 
 		ask() {
@@ -362,6 +431,7 @@
 									content: r.answer,
 									html: r.answer_html,
 									sources: r.sources,
+									question_id: r.question_id || null,
 							  }
 					);
 					this.status = { ...(this.status || {}), enabled: r.enabled, remaining: r.remaining };

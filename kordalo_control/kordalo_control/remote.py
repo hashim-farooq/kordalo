@@ -217,4 +217,35 @@ def stats() -> dict:
 			for u in users
 		],
 		"last_active": str(max(active)) if active else None,
+		"help_questions": help_questions(),
 	}
+
+
+HELP_QUESTION_DAYS = 35
+HELP_QUESTION_LIMIT = 500
+
+
+def help_questions() -> list[dict]:
+	"""Questions the Help assistant couldn't fully answer here (or that got a thumbs down), without
+	who asked: the admin panel only needs to know which guides are missing."""
+	if not frappe.db.table_exists("Help Question"):
+		return []  # the Help app isn't installed on this site
+	since = frappe.utils.add_days(frappe.utils.now_datetime(), -HELP_QUESTION_DAYS)
+	rows = frappe.get_all(
+		"Help Question",
+		filters={"creation": [">=", since]},
+		or_filters={"outcome": ["in", ["Not covered", "Needs someone else"]], "feedback": "Not helpful"},
+		fields=[
+			"name",
+			"question",
+			"outcome",
+			"feedback",
+			"feedback_note",
+			"screen",
+			"screen_error",
+			"creation",
+		],
+		order_by="creation desc",
+		limit=HELP_QUESTION_LIMIT,
+	)
+	return [{**row, "creation": str(row.creation)} for row in rows]

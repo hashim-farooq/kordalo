@@ -18,6 +18,8 @@ MAX_HISTORY_MESSAGE_CHARS = 2000
 REQUEST_TIMEOUT = 30
 TEMPERATURE = 0.2
 MAX_TOKENS = 800
+# Questions people asked (Help Question) are kept this long for the owner's inbox.
+QUESTION_RETENTION_DAYS = 180
 
 # Anthropic answers with Claude through its own SDK; the others speak the OpenAI chat format.
 ANTHROPIC_MAX_TOKENS = 4000

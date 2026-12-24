@@ -86,6 +86,8 @@ def status() -> dict[str, Any]:
 		"enabled": assistant.is_enabled(),
 		"daily_limit": config.daily_limit(),
 		"remaining": assistant.remaining_today(),
+		# The owner (System Manager) sees what people asked, on the Help page.
+		"sees_questions": bool(frappe.has_permission(assistant.QUESTION_DOCTYPE, "read")),
 	}
 
 
@@ -113,3 +115,26 @@ def ask(
 	result["remaining"] = assistant.remaining_today()
 	result["enabled"] = assistant.is_enabled()
 	return result
+
+
+MAX_NOTE_CHARS = 500
+
+
+@frappe.whitelist(methods=["POST"])
+def feedback(question_id: str | None = None, helpful: Any = None, note: str | None = None) -> dict[str, Any]:
+	"""Thumbs up or down on an answer, with an optional note. Only the person who asked can give it."""
+	_require_login()
+	name = str(question_id or "")
+	owner = frappe.db.get_value(assistant.QUESTION_DOCTYPE, name, "owner") if name else None
+	if not owner or owner != frappe.session.user:
+		# The same answer whether it doesn't exist or isn't theirs: never reveal other people's questions.
+		frappe.throw(_("This answer was not found."), frappe.DoesNotExistError)
+	is_helpful = str(helpful).strip().lower() in ("1", "true", "yes")
+	text = " ".join(str(note or "").split())[:MAX_NOTE_CHARS]
+	frappe.db.set_value(
+		assistant.QUESTION_DOCTYPE,
+		name,
+		{"feedback": "Helpful" if is_helpful else "Not helpful", "feedback_note": "" if is_helpful else text},
+		update_modified=False,
+	)
+	return {"ok": True}
