@@ -159,6 +159,9 @@
 .kordalo-help .kh-msg-assistant {
 	border: 1px solid var(--border-color);
 }
+.kordalo-help .kh-streaming {
+	white-space: pre-wrap;
+}
 .kordalo-help .kh-msg-error,
 .kordalo-help .kh-chat-off {
 	background: var(--bg-orange, var(--fg-hover-color));

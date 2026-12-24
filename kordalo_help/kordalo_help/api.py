@@ -102,15 +102,18 @@ def ask(
 	history: Any = None,
 	screen: str | None = None,
 	screen_error: str | None = None,
+	stream_id: str | None = None,
 ) -> dict[str, Any]:
 	"""Ask the assistant. Errors come back as `error` ("unavailable" or "rate_limited") with a message.
 
 	`screen` is the page the person is on (e.g. "Sales Invoice form"), sent by the Ask button.
 	`screen_error` is the error or warning Kordalo just showed there, when the person includes it.
+	`stream_id` (letters, digits, - or _) tags the "kordalo_help_answer" realtime events that show
+	the answer in that browser tab while it is written; the full answer is still returned here.
 	"""
 	_require_login()
 	try:
-		result = assistant.ask(question, history, screen=screen, error=screen_error)
+		result = assistant.ask(question, history, screen=screen, error=screen_error, stream_id=stream_id)
 		result["answer_html"] = answer_to_safe_html(result["answer"])
 		result["error"] = None
 	except assistant.AssistantUnavailable as error:

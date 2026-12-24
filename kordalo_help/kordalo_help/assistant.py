@@ -10,6 +10,7 @@ APIs tried in order.
 import hashlib
 import json
 import re
+import threading
 from datetime import datetime, time, timedelta
 from time import monotonic
 from typing import Any
@@ -191,6 +192,66 @@ def guide_library(guides: list) -> str:
 	return "\n\n".join(parts)
 
 
+STREAM_EVENT = "kordalo_help_answer"
+STREAM_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
+# A last line that may still become the "Needs: owner" line (NEEDS_LINE) as more is written.
+NEEDS_STARTING = re.compile(r"^[\W_]*n(?:e(?:e(?:d(?:s)?)?)?)?(?:[\W_]*:.*|[\W_]*)$", re.I)
+
+
+class AnswerStream:
+	"""Shows the answer in the asker's browser while Claude writes it (Frappe realtime, Socket.IO).
+
+	Only the asker's own browser tabs get the events (their user room), tagged with the id the tab
+	chose for this question. The finished answer still comes in the HTTP response and replaces what
+	was shown. Sending never fails the answer.
+	"""
+
+	def __init__(self, stream_id: str, user: str):
+		self.id = stream_id
+		self.user = user
+		self.text = ""
+		self.sent_at: float | None = None
+
+	def add(self, delta: str) -> None:
+		if len(self.text) >= config.MAX_STREAM_CHARS:
+			return
+		self.text += delta
+		if self.sent_at is None or monotonic() - self.sent_at >= config.STREAM_EVERY_SECONDS:
+			self._send({"text": self.shown()})
+
+	def shown(self) -> str:
+		"""What may be shown so far: never the "Needs: owner" line, not even half written."""
+		text, _ = split_needs(self.text)
+		lines = text.split("\n")
+		if NEEDS_STARTING.match(lines[-1].strip()):
+			lines.pop()
+		return "\n".join(lines).rstrip()
+
+	def looking_up(self) -> None:
+		"""Claude asked for lookups: what it wrote first ("let me check") was not the answer."""
+		self.text = ""
+		self._send({"text": "", "looking_up": True})
+
+	def restart(self) -> None:
+		"""This provider failed; the next one starts over."""
+		self.text = ""
+		if self.sent_at is not None:
+			self._send({"text": ""})
+
+	def _send(self, message: dict) -> None:
+		self.sent_at = monotonic()
+		try:
+			frappe.publish_realtime(STREAM_EVENT, {"id": self.id, **message}, user=self.user)
+		except Exception:
+			pass  # the answer still comes in the response
+
+
+def answer_stream(stream_id: Any, user: str) -> AnswerStream | None:
+	"""A stream for the id the browser sent, or None (an older browser tab, or a bad id)."""
+	stream_id = str(stream_id or "")
+	return AnswerStream(stream_id, user) if STREAM_ID.fullmatch(stream_id) else None
+
+
 def echoable(content: list) -> list:
 	"""A response's content as it may be sent back. After a server-side fallback, the declined model's
 	thinking and tool calls before the (last) `fallback` block are left out; the block stays put."""
@@ -205,8 +266,12 @@ def anthropic_completion(
 	turns: list[dict[str, str]],
 	tools: list[dict] | None = None,
 	looked_up: list[str] | None = None,
+	stream: AnswerStream | None = None,
 ) -> str:
 	"""Ask Claude through the Anthropic SDK and return the answer.
+
+	The answer is streamed, so a stall is noticed within config.STREAM_GAP_SECONDS; with `stream`,
+	the asker sees it as it is written.
 
 	With `tools`, Claude may look up the asker's own data (kordalo_help.lookups, run as the asker)
 	for up to config.MAX_LOOKUP_ROUNDS rounds, all within config.ANTHROPIC_TOTAL_SECONDS. Each
@@ -237,14 +302,35 @@ def anthropic_completion(
 		if tools:
 			request["tools"] = tools
 		try:
-			# One retry is allowed, so each try gets at most half of what is left.
-			timeout = min(config.ANTHROPIC_TIMEOUT, remaining / 2)
-			response = client.with_options(timeout=timeout).beta.messages.create(**request)
+			# One retry is allowed, so each try gets at most half of what is left; once it streams,
+			# a quiet gap of STREAM_GAP_SECONDS is a stall.
+			wait = min(config.ANTHROPIC_TIMEOUT, remaining / 2)
+			timeout = anthropic.Timeout(wait, read=min(wait, config.STREAM_GAP_SECONDS))
+			with client.with_options(timeout=timeout).beta.messages.stream(**request) as answer:
+				# A hard stop at the deadline: the API's pings keep a quiet stream (Claude thinking)
+				# from ever reaching the gap above.
+				watchdog = threading.Timer(max(0.0, deadline - monotonic()), answer.close)
+				watchdog.daemon = True
+				watchdog.start()
+				try:
+					for event in answer:
+						if monotonic() > deadline:
+							raise ProviderError(provider.name, "ran out of time")
+						# Text marked "replayed" was already sent earlier in this response.
+						if stream and event.type == "text" and not getattr(event, "replayed", None):
+							stream.add(event.text)
+					response = answer.get_final_message()
+				finally:
+					watchdog.cancel()
+		except ProviderError:
+			raise
 		except (anthropic.APITimeoutError, anthropic.APIConnectionError):
 			raise ProviderError(provider.name, "connection error or timeout") from None
 		except anthropic.APIStatusError as exc:
 			raise ProviderError(provider.name, f"HTTP {exc.status_code}", exc.status_code) from None
 		except Exception as exc:
+			if monotonic() > deadline:  # closed by the watchdog
+				raise ProviderError(provider.name, "ran out of time") from None
 			raise ProviderError(provider.name, type(exc).__name__) from None
 
 		if response.stop_reason == "refusal":
@@ -255,6 +341,8 @@ def anthropic_completion(
 			break
 		if round_ == config.MAX_LOOKUP_ROUNDS:
 			raise ProviderError(provider.name, "too many lookups")
+		if stream:
+			stream.looking_up()
 		results = []
 		for call in calls:
 			result = lookups.run(call.name, call.input)
@@ -323,8 +411,12 @@ def complete(
 	screen: str = "",
 	error: str = "",
 	looked_up: list[str] | None = None,
+	stream: AnswerStream | None = None,
 ) -> tuple[str, str]:
 	"""Try each configured provider in order; returns (answer, provider name).
+
+	With `stream`, the asker sees Claude's answer as it is written; the other providers' answers
+	come whole.
 
 	Lookups Claude made in the asker's data are added to `looked_up` (also when it then fails).
 
@@ -345,7 +437,7 @@ def complete(
 			if provider.kind == "anthropic":
 				system, turns = library_request(question, history, site_guides(index), roles, screen, error)
 				tools = lookups.TOOLS if config.lookups_enabled() else None
-				answer = anthropic_completion(provider, system, turns, tools, looked_up)
+				answer = anthropic_completion(provider, system, turns, tools, looked_up, stream)
 				return answer, provider.name
 			if not sections:
 				continue
@@ -357,6 +449,8 @@ def complete(
 			return chat_completion(provider, messages), provider.name
 		except ProviderError as failure:
 			failed = True
+			if stream:
+				stream.restart()
 			frappe.logger("kordalo_help").warning(
 				f"Help assistant provider {failure.provider} (model {provider.model}) failed, "
 				f"trying the next one: {failure.reason}"
@@ -555,11 +649,13 @@ def ask(
 	user: str | None = None,
 	screen: Any = None,
 	error: Any = None,
+	stream_id: Any = None,
 ) -> dict[str, Any]:
 	"""Answer a question. Raises AssistantUnavailable or AssistantRateLimited.
 
 	`error` is the message Kordalo just showed on the person's screen (sent by the Help tab), so
-	"what does this mean?" is answered about the exact message.
+	"what does this mean?" is answered about the exact message. `stream_id` is the id the browser
+	tab chose for this question: Claude's answer is shown there as it is written (AnswerStream).
 	"""
 	user = user or frappe.session.user
 	question = normalize_question(question)
@@ -598,7 +694,16 @@ def ask(
 	looked_up: list[str] = []
 	try:
 		answer, provider = complete(
-			question, history, guides, sections, index, roles, screen, error, looked_up
+			question,
+			history,
+			guides,
+			sections,
+			index,
+			roles,
+			screen,
+			error,
+			looked_up,
+			answer_stream(stream_id, user),
 		)
 	except NotCovered:
 		return _kept(_answer(NOT_COVERED_MESSAGE, covered=False), "Not covered", **asked)

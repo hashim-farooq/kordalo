@@ -33,6 +33,12 @@ MAX_LOOKUP_ROUNDS = 4
 ANTHROPIC_TOTAL_SECONDS = 100
 # After this long, no further provider is tried for a question.
 REQUEST_BUDGET_SECONDS = 110
+# While Claude writes, the answer shows in the asker's browser (Socket.IO), updated this often.
+# A stream that goes quiet for STREAM_GAP_SECONDS has stalled, so a stall near the end of the time
+# above still ends before nginx's 120 s.
+STREAM_EVERY_SECONDS = 0.25
+STREAM_GAP_SECONDS = 15
+MAX_STREAM_CHARS = 20000
 
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
 	"anthropic": {

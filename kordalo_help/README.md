@@ -30,6 +30,9 @@ then from the environment variable of the same name in upper case.
 | `help_ai_lookups`      | `HELP_AI_LOOKUPS`      | `1` (Claude may look up balances, stock and sales totals the asker can see; `0` turns it off) |
 
 Without any API key the guides and search still work and the chat says the assistant is unavailable.
+Claude's answers show in the chat while they are written: the server sends the text so far to the
+asker's own browser tab over Frappe's realtime connection (Socket.IO, event `kordalo_help_answer`).
+Where that connection is down, the answer simply arrives whole.
 Sent to the provider: the question, the recent chat, the screen name, a message Kordalo just showed
 (when the person includes it), the asker's role names and the guides (Claude reads them all; the
 other providers get matching excerpts). With `help_ai_lookups` on, Claude (and only Claude) also gets

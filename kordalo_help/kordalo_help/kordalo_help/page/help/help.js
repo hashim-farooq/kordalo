@@ -1,5 +1,6 @@
 const KH_API = "kordalo_help.api.";
 const KH_MAX_HISTORY = 12;
+const KH_STREAM_EVENT = "kordalo_help_answer";
 
 frappe.pages["help"].on_page_load = function (wrapper) {
 	frappe.ui.make_app_page({
@@ -51,6 +52,20 @@ class KordaloHelp {
 		frappe.router.on("change", () => {
 			if (frappe.get_route()[0] === "help") this.sync_route();
 		});
+		// The answer so far while the assistant writes (kordalo_help.api.ask, stream_id).
+		if (frappe.realtime) frappe.realtime.on(KH_STREAM_EVENT, (data) => this.show_progress(data));
+	}
+
+	show_progress(data) {
+		const pending = this.messages.find((m) => m.role === "pending");
+		if (!pending || !data || !pending.stream_id || data.id !== pending.stream_id) return;
+		pending.text = typeof data.text === "string" ? data.text : "";
+		pending.looking_up = !!data.looking_up;
+		const $log = this.$body.find(".kh-chat-log");
+		const $pending = $log.find(".kh-pending");
+		if (!$pending.length) return;
+		$pending.replaceWith(this.render_message(pending));
+		$log.scrollTop($log.get(0).scrollHeight);
 	}
 
 	// frappe.call returns a jQuery promise, which has no .finally(); a real Promise has, so the
@@ -426,7 +441,15 @@ class KordaloHelp {
 			return `<div class="kh-msg kh-msg-error">${this.esc(message.content)}</div>`;
 		}
 		if (message.role === "pending") {
-			return `<div class="kh-msg kh-msg-assistant kh-muted">${__("Thinking…")}</div>`;
+			// Plain text while it is written; the full answer replaces it, formatted.
+			if (message.text) {
+				return `<div class="kh-msg kh-msg-assistant kh-pending kh-streaming">${this.esc(
+					message.text
+				)}</div>`;
+			}
+			return `<div class="kh-msg kh-msg-assistant kh-muted kh-pending">${
+				message.looking_up ? __("Checking your data…") : __("Thinking…")
+			}</div>`;
 		}
 		const sources = (message.sources || []).length
 			? `<div class="kh-sources"><span class="kh-muted">${__(
@@ -456,13 +479,14 @@ class KordaloHelp {
 			.filter((m) => m.role === "user" || m.role === "assistant")
 			.slice(-KH_MAX_HISTORY)
 			.map((m) => ({ role: m.role, content: m.content }));
+		const stream_id = "kh" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 		this.messages.push({ role: "user", content: question });
-		this.messages.push({ role: "pending" });
+		this.messages.push({ role: "pending", stream_id });
 		this.question_control.set_input("");
 		this.busy = true;
 		this.$ask.prop("disabled", true);
 		this.render_chat();
-		this.call("ask", { question, history: JSON.stringify(history) }, "POST")
+		this.call("ask", { question, history: JSON.stringify(history), stream_id }, "POST")
 			.then((r) => {
 				this.messages = this.messages.filter((m) => m.role !== "pending");
 				if (r.error) {

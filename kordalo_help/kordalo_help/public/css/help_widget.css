@@ -91,6 +91,9 @@
 .kh-muted {
 	color: var(--text-muted);
 }
+.kh-streaming {
+	white-space: pre-wrap;
+}
 .kh-panel-sources {
 	margin-top: 8px;
 	font-size: var(--text-sm, 12px);
