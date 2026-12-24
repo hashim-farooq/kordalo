@@ -178,6 +178,25 @@ function boot({
     doc: { docstatus: 0 },
     meta: { is_submittable: 1 },
   };
+  // Frappe's request bookkeeping (request.js): counts requests on ajaxSend and, on ajaxComplete of
+  // the last one, runs the callbacks queued with frappe.after_ajax. Registered before Help loads,
+  // like Frappe's.
+  window.frappe.request = { ajax_count: 0, waiting_for_ajax: [] };
+  $(window.document).ajaxSend(() => (window.frappe.request.ajax_count += 1));
+  $(window.document).ajaxComplete(() => {
+    window.frappe.request.ajax_count -= 1;
+    if (!window.frappe.request.ajax_count) {
+      window.frappe.request.waiting_for_ajax.splice(0).forEach((fn) => fn());
+    }
+  });
+  window.frappe.after_ajax = (fn) =>
+    new Promise((resolve) => {
+      if (window.frappe.request.ajax_count) {
+        window.frappe.request.waiting_for_ajax.push(() => resolve(fn && fn()));
+      } else {
+        resolve(fn && fn());
+      }
+    });
   window.eval(SOURCE);
   $(window.document).trigger("app_ready");
   const widget = window.kordalo_help_widget;
@@ -529,6 +548,26 @@ describe("Help tab, other server replies", () => {
     await tick();
     assert.equal(t.panel().querySelector(".kh-panel-error").hidden, true);
     assert.equal(t.dot(), false);
+  });
+
+  it("keeps a real error from a frappe.after_ajax callback that runs as a Help request finishes", async () => {
+    t = boot({ delays: { ask: 30 } });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    t.widget.$input.val("how do I add tax?");
+    t.widget.ask();
+    // e.g. a new invoice recalculating its totals once the requests in flight are done
+    t.window.frappe.after_ajax(() =>
+      t.window.frappe.msgprint({
+        message: "Exchange Rate is mandatory",
+        indicator: "red",
+      })
+    );
+    await until(() => !t.widget.busy);
+    await tick();
+    assert.equal(t.shown.at(-1).message, "Exchange Rate is mandatory"); // the person saw it
+    assert.equal(t.panel().querySelector(".kh-panel-error").hidden, false);
+    assert.equal(t.dot(), true);
   });
 
   it("does not offer the Help request's own failure as the person's error", async () => {

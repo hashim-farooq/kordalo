@@ -54,16 +54,23 @@
 
 	function watch_help_requests() {
 		// jQuery fires ajaxSend inside $.ajax, before frappe.call attaches its own handlers, so this
-		// callback runs first when a Help request settles; Frappe's handlers (which show its
-		// messages) run right after it in the same turn, and the microtask clears the mark after them.
+		// callback runs first when a Help request settles, and Frappe's handlers (which show its
+		// messages) run right after it.
 		$(document).on("ajaxSend", (event, xhr, settings) => {
 			if (!String((settings && settings.url) || "").includes("/api/method/kordalo_help.api.")) return;
 			xhr.always(() => {
 				help_request_settling = xhr;
+				// Fallback only: the ajaxSuccess/ajaxError handler below normally clears it first.
 				Promise.resolve().then(() => {
 					if (help_request_settling === xhr) help_request_settling = null;
 				});
 			});
+		});
+		// jQuery fires these after the request's own handlers (Frappe's included) and before
+		// ajaxComplete, where Frappe runs frappe.after_ajax callbacks (e.g. an invoice's totals):
+		// their messages are the person's, so the mark ends here.
+		$(document).on("ajaxSuccess ajaxError", (event, xhr) => {
+			if (help_request_settling === xhr) help_request_settling = null;
 		});
 	}
 
