@@ -367,9 +367,9 @@ class KordaloHelp {
 			return `<div class="kh-feedback" data-index="${i}">
 				<input class="kh-feedback-note" type="text" maxlength="500" aria-label="${__(
 					"What were you trying to do?"
-				)}" placeholder="${__("What were you trying to do? (optional)")}" value="${this.esc(
-				message.note || ""
-			)}">
+				)}" placeholder="${__(
+				"What were you trying to do? (optional; the owner and your Kordalo provider see it)"
+			)}" value="${this.esc(message.note || "")}">
 				<button class="btn btn-default btn-xs kh-feedback-send" type="button">${__("Send")}</button>
 			</div>`;
 		return `<div class="kh-feedback" data-index="${i}">
@@ -408,7 +408,7 @@ class KordaloHelp {
 		if (!this.messages.length) {
 			$log.html(
 				`<div class="kh-muted">${__(
-					"Ask how to do something in Kordalo. Answers come only from the guides and link to them. Your questions are kept so the owner can improve the guides; ones the guides can't answer also go to your Kordalo provider, without your name."
+					"Ask how to do something in Kordalo. Answers come only from the guides and link to them. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎 (with your note), also go to your Kordalo provider, without your name."
 				)}</div>`
 			);
 		} else {

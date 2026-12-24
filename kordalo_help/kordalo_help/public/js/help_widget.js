@@ -296,7 +296,7 @@
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
 							: __(
-									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides; ones the guides can't answer also go to your Kordalo provider, without your name."
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎 (with your note), also go to your Kordalo provider, without your name."
 							  )
 					}</p>`
 				);
@@ -321,9 +321,9 @@
 				return `<div class="kh-feedback" data-index="${i}">
 					<input class="kh-feedback-note" type="text" maxlength="500" aria-label="${__(
 						"What were you trying to do?"
-					)}" placeholder="${__("What were you trying to do? (optional)")}" value="${esc(
-					m.note || ""
-				)}">
+					)}" placeholder="${__(
+					"What were you trying to do? (optional; the owner and your Kordalo provider see it)"
+				)}" value="${esc(m.note || "")}">
 					<button class="btn btn-default btn-xs kh-feedback-send" type="button">${__("Send")}</button>
 				</div>`;
 			return `<div class="kh-feedback" data-index="${i}">

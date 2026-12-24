@@ -599,11 +599,11 @@ def keep_question(
 			{
 				"doctype": QUESTION_DOCTYPE,
 				"owner": user,
-				"question": question,
+				"question": plain_text(question),
 				"outcome": outcome,
 				"screen": screen,
 				"screen_error": error,
-				"answer": result.get("answer") or "",
+				"answer": plain_text(result.get("answer")),
 				"sources": "; ".join(s["title"] for s in result.get("sources") or []),
 				"provider": result.get("provider") or "",
 				"cached": 1 if result.get("cached") else 0,
@@ -614,6 +614,12 @@ def keep_question(
 	except Exception:
 		frappe.log_error(title="Help assistant: could not keep the question")
 		return None
+
+
+def plain_text(value: Any) -> str:
+	"""Text for the inbox, with no markup: lists and reports show it, Frappe's own cleaning skips
+	anything that parses as JSON (a question typed in quotes), and the answer can be steered."""
+	return re.sub(r"[<>\x00-\x08\x0b-\x1f\x7f]", " ", str(value or ""))
 
 
 def _kept(result: dict[str, Any], outcome: str, **asked: Any) -> dict[str, Any]:

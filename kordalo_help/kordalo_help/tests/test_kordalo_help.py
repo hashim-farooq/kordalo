@@ -855,6 +855,23 @@ class TestKordaloHelp(IntegrationTestCase):
 		finally:
 			frappe.set_user("Administrator")
 
+	def test_the_inbox_stores_plain_text(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		# Frappe doesn't clean text that parses as JSON (a question typed in quotes), and the
+		# model can be steered into writing markup: neither may reach lists and reports as HTML.
+		question = '"<img src=x onerror=alert(document.cookie)>"'
+		reply = '"<img src=x onerror=alert(1)>" is not covered.\n\nSource: none'
+		factory, _ = claude_client(lambda **kwargs: claude_response(reply))
+		with patch("anthropic.Anthropic", factory):
+			api.ask(question)
+		[row] = self.questions()
+		for value in (row.question, row.answer):
+			self.assertNotIn("<", value)
+			self.assertNotIn(">", value)
+		self.assertIn("onerror", row.question)  # the words are kept, only the markup goes
+		self.assertEqual(row.outcome, "Not covered")
+
 	def test_status_works_before_the_site_is_migrated(self):
 		with patch.object(frappe.db, "table_exists", return_value=False):
 			self.assertFalse(api.status()["sees_questions"])

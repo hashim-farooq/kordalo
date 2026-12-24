@@ -226,15 +226,16 @@ HELP_QUESTION_LIMIT = 500
 
 
 def help_questions() -> list[dict]:
-	"""Questions the Help assistant couldn't fully answer here (or that got a thumbs down), without
-	who asked: the admin panel only needs to know which guides are missing."""
+	"""Questions the guides don't cover, and answers marked thumbs down, without who asked: the
+	admin panel only needs to know which guides are missing. ("Needs someone else" questions are
+	about permissions inside the business and stay on the site.)"""
 	if not frappe.db.table_exists("Help Question"):
 		return []  # the Help app isn't installed on this site
 	since = frappe.utils.add_days(frappe.utils.now_datetime(), -HELP_QUESTION_DAYS)
 	rows = frappe.get_all(
 		"Help Question",
 		filters={"creation": [">=", since]},
-		or_filters={"outcome": ["in", ["Not covered", "Needs someone else"]], "feedback": "Not helpful"},
+		or_filters={"outcome": "Not covered", "feedback": "Not helpful"},
 		fields=[
 			"name",
 			"question",
