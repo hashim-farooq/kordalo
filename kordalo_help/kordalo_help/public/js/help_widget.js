@@ -125,11 +125,39 @@
 			return tab ? `Trader Desk, ${tab} tab` : "Trader Desk";
 		}
 		if (view === "Workspaces") return name ? `${__(name)} area` : "apps screen";
-		// The router may not have resolved yet: fall back to the address, e.g. /desk/sales-invoice/new.
-		const path = location.pathname.replace(/^\/(desk|app)\/?/, "").replace(/\/$/, "");
-		if (!path) return "apps screen";
-		const words = path.split("/").map((part) => decodeURIComponent(part).replace(/-/g, " "));
-		return words[1] === "new" ? `${words[0]} form (new)` : words.join(" ");
+		// A page (e.g. sales-funnel) or a route Frappe left as it was (a record the person can't open).
+		// Frappe takes the app or workspace part it writes in front of the address off the route when
+		// what follows is something the person can open; otherwise route[0] is that part itself (a
+		// workspace word, never a record). Only route[0] and the parts named below are ever used.
+		if (view) return describe_route(route);
+		// The router hasn't resolved yet: the address, without that app or workspace part.
+		const router = frappe.router;
+		const address =
+			router && typeof router.path_on_screen === "function"
+				? router.path_on_screen()
+				: location.pathname;
+		const path = String(address || "")
+			.replace(/^\/(desk|app)\/?/, "")
+			.replace(/\/$/, "");
+		return path ? describe_route(path.split("/")) : "apps screen";
+	}
+
+	function decode(part) {
+		try {
+			return decodeURIComponent(part);
+		} catch (e) {
+			return part; // a stray "%" (Frappe's own decoding does the same)
+		}
+	}
+
+	// Never a record's name, such as a customer's: only the document type (or page), plus "new", a
+	// list view's type, or the document type after "print".
+	function describe_route(parts) {
+		const words = parts.map((part) => decode(String(part)).replace(/-/g, " "));
+		if (words[0] === "print") return words[1] ? `print ${words[1]}` : "print";
+		if (words[1] === "new") return `${words[0]} form (new)`;
+		if (words[1] === "view" && words[2]) return `${words[0]} ${words[2]}`;
+		return words[0];
 	}
 
 	class HelpWidget {
@@ -192,6 +220,28 @@
 				last_error = null;
 				this.render_error();
 				this.$input.trigger("focus");
+			});
+			// "Did this help?" under each answer: it tells the owner which answers need a better guide.
+			this.$log.on("click", ".kh-feedback-up", (e) => this.send_feedback(e, true));
+			this.$log.on("click", ".kh-feedback-down", (e) => {
+				const message = this.message_for(e);
+				if (!message) return;
+				message.feedback = "note";
+				this.save();
+				this.render();
+				this.$log.find(".kh-feedback-note").last().trigger("focus");
+			});
+			this.$log.on("click", ".kh-feedback-send", (e) => this.send_feedback(e, false));
+			// Keep what they typed, so a redraw (a new question or answer) doesn't wipe it.
+			this.$log.on("input", ".kh-feedback-note", (e) => {
+				const message = this.message_for(e);
+				if (message) message.note = e.target.value;
+			});
+			this.$log.on("keydown", ".kh-feedback-note", (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					this.send_feedback(e, false);
+				}
 			});
 			this.update_visibility();
 			frappe.router && frappe.router.on("change", () => this.update_visibility());
@@ -274,12 +324,12 @@
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
 							: __(
-									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it."
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
 							  )
 					}</p>`
 				);
 			} else {
-				this.$log.html(this.messages.map((m) => this.render_message(m)).join(""));
+				this.$log.html(this.messages.map((m, i) => this.render_message(m, i)).join(""));
 				this.$log.scrollTop(this.$log.get(0).scrollHeight);
 			}
 			const left = this.status && this.status.enabled ? this.status.remaining : null;
@@ -289,7 +339,61 @@
 			this.render_error();
 		}
 
-		render_message(m) {
+		render_feedback(m, i) {
+			if (!m.question_id) return "";
+			if (m.feedback === "sent")
+				return `<div class="kh-feedback kh-muted">${__(
+					"Thanks, this helps improve the guides."
+				)}</div>`;
+			if (m.feedback === "note")
+				return `<div class="kh-feedback" data-index="${i}">
+					<input class="kh-feedback-note" type="text" maxlength="500" aria-label="${__(
+						"What were you trying to do?"
+					)}" placeholder="${__(
+					"What were you trying to do? (optional; the owner and your Kordalo provider see it)"
+				)}" value="${esc(m.note || "")}">
+					<button class="btn btn-default btn-xs kh-feedback-send" type="button">${__("Send")}</button>
+				</div>`;
+			return `<div class="kh-feedback" data-index="${i}">
+				<span class="kh-muted">${__("Did this help?")}</span>
+				<button class="kh-feedback-up" type="button" aria-label="${__("Yes, it helped")}" title="${__(
+				"Yes, it helped"
+			)}">👍</button>
+				<button class="kh-feedback-down" type="button" aria-label="${__("No, it didn't help")}" title="${__(
+				"No, it didn't help"
+			)}">👎</button>
+			</div>`;
+		}
+
+		message_for(event) {
+			const index = Number($(event.target).closest(".kh-feedback").attr("data-index"));
+			const message = this.messages[index];
+			return message && message.role === "assistant" && message.question_id ? message : null;
+		}
+
+		send_feedback(event, helpful) {
+			const message = this.message_for(event);
+			if (!message || message.feedback === "sent") return;
+			const note = helpful
+				? ""
+				: ($(event.target).closest(".kh-feedback").find(".kh-feedback-note").val() || "").trim();
+			const before = message.feedback;
+			message.feedback = "sent";
+			this.save();
+			this.render();
+			api(
+				"feedback",
+				{ question_id: message.question_id, helpful: helpful ? 1 : 0, note },
+				"POST"
+			).catch(() => {
+				// Not sent: offer the buttons again.
+				message.feedback = before === "note" ? "note" : null;
+				this.save();
+				this.render();
+			});
+		}
+
+		render_message(m, i) {
 			if (m.role === "user") {
 				const note = m.error
 					? `<div class="kh-bubble-note">${__("With the message:")} “${esc(m.error)}”</div>`
@@ -310,7 +414,7 @@
 			// answer_html is rendered and sanitized on the server.
 			return `<div class="kh-bubble kh-bot">${m.html || esc(m.content)}${
 				sources ? `<div class="kh-panel-sources">${__("Guide")}: ${sources}</div>` : ""
-			}</div>`;
+			}${this.render_feedback(m, i)}</div>`;
 		}
 
 		ask() {
@@ -362,6 +466,7 @@
 									content: r.answer,
 									html: r.answer_html,
 									sources: r.sources,
+									question_id: r.question_id || null,
 							  }
 					);
 					this.status = { ...(this.status || {}), enabled: r.enabled, remaining: r.remaining };

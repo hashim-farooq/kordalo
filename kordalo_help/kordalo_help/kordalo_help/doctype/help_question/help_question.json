@@ -1,0 +1,128 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-24 12:00:00.000000",
+ "description": "Questions people asked the Help assistant, so the owner can see what the guides don't answer yet. Kept for 180 days.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "question",
+  "outcome",
+  "feedback",
+  "column_break_main",
+  "screen",
+  "provider",
+  "cached",
+  "answer_section",
+  "screen_error",
+  "answer",
+  "sources",
+  "feedback_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "question",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Question",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "outcome",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Outcome",
+   "options": "Answered\nNot covered\nNeeds someone else\nUnavailable",
+   "read_only": 1
+  },
+  {
+   "fieldname": "feedback",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Feedback",
+   "options": "\nHelpful\nNot helpful",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "screen",
+   "fieldtype": "Data",
+   "label": "Screen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Data",
+   "label": "Answered by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cached",
+   "fieldtype": "Check",
+   "label": "From the answer cache",
+   "read_only": 1
+  },
+  {
+   "fieldname": "answer_section",
+   "fieldtype": "Section Break",
+   "label": "Answer"
+  },
+  {
+   "fieldname": "screen_error",
+   "fieldtype": "Small Text",
+   "label": "Message on their screen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "answer",
+   "fieldtype": "Long Text",
+   "label": "Answer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sources",
+   "fieldtype": "Small Text",
+   "label": "Guides used",
+   "read_only": 1
+  },
+  {
+   "fieldname": "feedback_note",
+   "fieldtype": "Small Text",
+   "label": "Their note",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "issingle": 0,
+ "links": [],
+ "modified": "2026-12-24 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Kordalo Help",
+ "name": "Help Question",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 0
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "question",
+ "track_changes": 0
+}

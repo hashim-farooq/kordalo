@@ -1,4 +1,5 @@
 import ipaddress
+import re
 
 import frappe
 from frappe import _
@@ -163,7 +164,55 @@ def refresh_site(name: str) -> dict:
 	doc.last_active = stats.get("last_active") or None
 	doc.stats_updated_on = now_datetime()
 	doc.save(ignore_permissions=True)
+	store_help_questions(doc.name, stats.get("help_questions") or [])
 	return stats
+
+
+HELP_GAP = "Help Gap"
+HELP_GAP_TEXT_FIELDS = ("question", "feedback_note", "screen", "screen_error")
+HELP_OUTCOMES = ("Answered", "Not covered", "Needs someone else", "Unavailable")
+HELP_FEEDBACK = ("Helpful", "Not helpful")
+HELP_GAP_RETENTION_DAYS = 180  # the same as on the client sites
+
+
+def store_help_questions(site: str, questions: list[dict]) -> int:
+	"""Add the client site's unanswered Help questions as Help Gaps, and update the ones already here
+	(feedback can come later). The status set in the admin panel (Open/Done/Ignored) is kept."""
+	added = 0
+	for question in questions if isinstance(questions, list) else []:
+		remote_id = str(question.get("name") or "")[:140] if isinstance(question, dict) else ""
+		if not remote_id:
+			continue
+		values = {field: _plain(question.get(field)) for field in HELP_GAP_TEXT_FIELDS}
+		outcome, feedback = question.get("outcome"), question.get("feedback")
+		values["outcome"] = outcome if outcome in HELP_OUTCOMES else ""
+		values["feedback"] = feedback if feedback in HELP_FEEDBACK else ""
+		existing = frappe.db.get_value(HELP_GAP, {"client_site": site, "remote_id": remote_id})
+		if existing:
+			frappe.db.set_value(HELP_GAP, existing, values, update_modified=False)
+			continue
+		frappe.get_doc(
+			{
+				"doctype": HELP_GAP,
+				"client_site": site,
+				"remote_id": remote_id,
+				"asked_on": question.get("creation") or None,
+				**values,
+			}
+		).insert(ignore_permissions=True)
+		added += 1
+	return added
+
+
+def _plain(value) -> str:
+	"""Text from a client site, as plain text: its users typed it, and it is shown here in lists and
+	reports (updates bypass Frappe's own cleaning), so no markup may survive."""
+	return re.sub(r"[<>\x00-\x08\x0b-\x1f\x7f]", " ", str(value or "")).strip()[:2000]
+
+
+def delete_old_help_gaps() -> None:
+	cutoff = frappe.utils.add_days(now_datetime(), -HELP_GAP_RETENTION_DAYS)
+	frappe.db.delete(HELP_GAP, {"creation": ["<", cutoff]})
 
 
 def refresh_all() -> None:

@@ -2,7 +2,7 @@
 title: Getting Help on Any Screen
 summary: The Help tab on the right edge of every screen, what to ask it, and where the full guides are.
 app: kordalo_help
-keywords: [help, ask, assistant, madad, sawal, kaise, how to, guide, chat, question, samajh nahi aaya, error, galti, masla, error aa raha hai, message]
+keywords: [help, ask, assistant, madad, sawal, kaise, how to, guide, chat, question, samajh nahi aaya, error, galti, masla, error aa raha hai, message, feedback, helpful, questions people asked, inbox]
 ---
 # Getting Help on Any Screen
 
@@ -30,6 +30,25 @@ If a red or orange message appears (for example "Missing Fields" or "Not enough 
 - What a business or bookkeeping word means (for example "debit note" or "gross profit").
 
 It does not give tax, legal or investment advice; ask your accountant. Each person can ask a set number of questions a day; the number left is shown under the box.
+
+## Telling us whether an answer helped
+
+Under each answer the assistant asks **Did this help?**
+
+1. Click 👍 if it did.
+2. Click 👎 if it didn't, type what you were trying to do (you can leave it empty), and click **Send**.
+
+Your answer and note go to the owner of your Kordalo. When you mark an answer 👎, the question, the screen you were on, the message on it and your note also go to your Kordalo provider (without your name), so the guides can be improved for everyone. So do questions the guides don't cover. Don't type passwords or customers' private details.
+
+## For the owner: what people asked
+
+The assistant keeps every question asked on your Kordalo for 180 days, with what it answered and whether it helped. Only users with the System Manager role (the owner) can see them.
+
+1. Open **Help** from the apps screen.
+2. Click **Questions people asked**, next to **Ask the assistant**.
+3. Use the **Outcome** filter to see the questions it could not answer (**Not covered**) or that need you (**Needs someone else**), and the **Feedback** filter for answers marked 👎.
+
+Your Kordalo provider sees the questions the guides don't cover and the answers marked 👎 too (without who asked), and keeps them for 180 days, so the guides can be improved for everyone. Questions that need you stay on your Kordalo, unless someone marks the answer 👎.
 
 ## When the assistant is off
 

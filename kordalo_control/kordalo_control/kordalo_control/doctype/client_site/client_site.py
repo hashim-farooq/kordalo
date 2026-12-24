@@ -54,3 +54,5 @@ class ClientSite(Document):
 	def on_trash(self):
 		if self.status not in ("Deleted", "Failed") and site_exists(self.domain):
 			frappe.throw(_("Delete the site from its Site menu first; this record keeps its history."))
+		# Its Help Gaps link to it; Frappe runs on_trash before refusing to delete linked records.
+		frappe.db.delete("Help Gap", {"client_site": self.name})

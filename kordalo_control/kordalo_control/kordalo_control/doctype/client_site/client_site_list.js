@@ -25,5 +25,9 @@ frappe.listview_settings["Client Site"] = {
 				listview.refresh();
 			})
 		);
+		// What the Help assistant couldn't answer on any client site: the guides to write next.
+		listview.page.add_inner_button(__("Help questions"), () =>
+			frappe.set_route("List", "Help Gap", { status: "Open" })
+		);
 	},
 };

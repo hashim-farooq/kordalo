@@ -704,6 +704,207 @@ class TestKordaloHelp(IntegrationTestCase):
 		long = assistant.normalize_history([{"role": "assistant", "content": "x" * 5000}])
 		self.assertLessEqual(len(long[0]["content"]), config.MAX_HISTORY_MESSAGE_CHARS + 1)
 
+	# ------------------------------------------------------------ the owner's inbox
+
+	def questions(self):
+		return frappe.get_all(
+			"Help Question",
+			fields=[
+				"name",
+				"owner",
+				"question",
+				"outcome",
+				"answer",
+				"sources",
+				"provider",
+				"cached",
+				"screen_error",
+			],
+			order_by="creation asc",
+		)
+
+	def test_each_question_is_kept_for_the_owner(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		factory, _ = claude_client(lambda **kwargs: claude_response("Steps.\n\nSource: Make a Quotation"))
+		with patch("anthropic.Anthropic", factory):
+			result = api.ask("how do I make a quotation", screen_error="Missing Fields: Customer")
+		[row] = self.questions()
+		self.assertEqual(result["question_id"], row.name)
+		self.assertEqual(row.owner, "Administrator")
+		self.assertEqual(row.question, "how do I make a quotation")
+		self.assertEqual(row.outcome, "Answered")
+		self.assertEqual(row.answer, "Steps.\n\nSource: Make a Quotation")
+		self.assertEqual(row.sources, "Make a Quotation")
+		self.assertEqual(row.provider, "anthropic")
+		self.assertEqual(row.screen_error, "Missing Fields: Customer")
+
+	def test_the_needs_line_is_hidden_and_marks_the_question(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		reply = "You need the Sales User role; ask the owner.\n\nSource: Make a Quotation\nNeeds: owner"
+		factory, client = claude_client(lambda **kwargs: claude_response(reply))
+		with patch("anthropic.Anthropic", factory):
+			first = api.ask("how do I make a quotation")
+			again = api.ask("how do I make a quotation")
+		self.assertEqual(client.beta.messages.create.call_count, 1)
+		for result in (first, again):
+			self.assertNotIn("Needs", result["answer"])
+			self.assertNotIn("Needs", result["answer_html"])
+			self.assertEqual([s["title"] for s in result["sources"]], ["Make a Quotation"])
+		self.assertTrue(again["cached"])
+		self.assertEqual([r.outcome for r in self.questions()], ["Needs someone else"] * 2)
+		self.assertEqual([r.cached for r in self.questions()], [0, 1])
+		self.assertIn("Needs: owner", client.beta.messages.create.call_args.kwargs["system"][0]["text"])
+
+	def test_split_needs(self):
+		split = assistant.split_needs
+		self.assertEqual(split("Do this.\n\nSource: X\n**Needs:** Owner"), ("Do this.\n\nSource: X", "owner"))
+		self.assertEqual(split("Do this.\nneeds: admin\nSource: X"), ("Do this.\nSource: X", "administrator"))
+		self.assertEqual(
+			split("Ask your accountant.\nSource: X\nNeeds: accountant."),
+			("Ask your accountant.\nSource: X", "accountant"),
+		)
+		self.assertEqual(
+			split("The owner needs: to approve.\nSource: X"), ("The owner needs: to approve.\nSource: X", "")
+		)
+		self.assertEqual(assistant.outcome_of("Not covered.\n\nSource: none"), "Not covered")
+		self.assertEqual(assistant.outcome_of("Do this.\n\nSource: X", "owner"), "Needs someone else")
+		self.assertEqual(assistant.outcome_of("Do this.\n\nSource: X"), "Answered")
+
+	def test_not_covered_and_unavailable_questions_are_kept(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai()  # groq and openrouter: excerpts only
+		with patch("kordalo_help.assistant.requests.post") as post:
+			not_covered = api.ask("zzz qqq xxyyzz")
+		post.assert_not_called()
+		self.assertFalse(not_covered["covered"])
+		self.assertTrue(not_covered["question_id"])
+		with patch("kordalo_help.assistant.requests.post", return_value=provider_response(status=500)):
+			unavailable = api.ask("how do I make a quotation")
+		self.assertEqual(unavailable["error"], "unavailable")
+		self.assertEqual([r.outcome for r in self.questions()], ["Not covered", "Unavailable"])
+
+	def test_source_none_means_not_covered(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		factory, _ = claude_client(
+			lambda **kwargs: claude_response("Not covered in the guides.\n\nSource: none")
+		)
+		with patch("anthropic.Anthropic", factory):
+			api.ask("what is the weather in lahore")
+		self.assertEqual([r.outcome for r in self.questions()], ["Not covered"])
+
+	def test_nothing_is_kept_when_the_assistant_is_off_or_the_limit_is_reached(self):
+		frappe.db.delete("Help Question")
+		self.assertEqual(api.ask("how do I make a quotation")["error"], "unavailable")  # no keys
+		self.enable_ai(help_ai_daily_limit=1)
+		with patch("kordalo_help.assistant.requests.post", return_value=provider_response()):
+			api.ask("how do I make a quotation")
+			self.assertEqual(api.ask("how do I make a quotation again")["error"], "rate_limited")
+		api.ask("   ")
+		self.assertEqual(len(self.questions()), 1)
+
+	def test_keeping_the_question_never_stops_the_answer(self):
+		self.enable_ai()
+		with (
+			patch("kordalo_help.assistant.requests.post", return_value=provider_response()),
+			patch("kordalo_help.assistant.frappe.get_doc", side_effect=Exception("database is down")),
+			patch("kordalo_help.assistant.frappe.log_error") as log_error,
+		):
+			result = api.ask("how do I make a quotation")
+		self.assertIn("Click", result["answer"])
+		self.assertIsNone(result["question_id"])
+		log_error.assert_called_once()
+
+	def test_feedback_only_from_the_person_who_asked(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai()
+		with patch("kordalo_help.assistant.requests.post", return_value=provider_response()):
+			question_id = api.ask("how do I make a quotation")["question_id"]
+		api.feedback(question_id, helpful=0, note="  I wanted to\n send it   by WhatsApp " + "x" * 600)
+		row = frappe.db.get_value("Help Question", question_id, ["feedback", "feedback_note"], as_dict=True)
+		self.assertEqual(row.feedback, "Not helpful")
+		self.assertTrue(row.feedback_note.startswith("I wanted to send it by WhatsApp x"))
+		self.assertEqual(len(row.feedback_note), api.MAX_NOTE_CHARS)
+		api.feedback(question_id, helpful="true")
+		row = frappe.db.get_value("Help Question", question_id, ["feedback", "feedback_note"], as_dict=True)
+		self.assertEqual((row.feedback, row.feedback_note), ("Helpful", ""))
+
+		# Stored as plain text: lists, reports and the admin panel show it.
+		api.feedback(question_id, helpful=0, note='<img src=x onerror="alert(1)">wrong <b>steps</b>')
+		note = frappe.db.get_value("Help Question", question_id, "feedback_note")
+		self.assertNotIn("<", note)
+		self.assertNotIn(">", note)
+		self.assertIn("wrong", note)
+
+		# Someone else can't change it: back to Helpful, then try as another user.
+		api.feedback(question_id, helpful=1)
+		with self.assertRaises(frappe.DoesNotExistError):
+			api.feedback("no-such-question", helpful=1)
+		frappe.set_user("kh_limited@example.com")
+		with self.assertRaises(frappe.DoesNotExistError):
+			api.feedback(question_id, helpful=0, note="not mine")
+		frappe.set_user("Administrator")
+		self.assertEqual(frappe.db.get_value("Help Question", question_id, "feedback"), "Helpful")
+
+	def test_only_system_managers_see_the_questions(self):
+		self.assertTrue(api.status()["sees_questions"])
+		self.assertFalse(frappe.has_permission("Help Question", "read", user="kh_limited@example.com"))
+		frappe.set_user("kh_limited@example.com")
+		try:
+			self.assertFalse(api.status()["sees_questions"])
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_the_inbox_stores_plain_text(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+		# Frappe doesn't clean text that parses as JSON (a question typed in quotes), and the
+		# model can be steered into writing markup: neither may reach lists and reports as HTML.
+		question = '"<img src=x onerror=alert(document.cookie)>"'
+		reply = '"<img src=x onerror=alert(1)>" is not covered.\n\nSource: none'
+		factory, _ = claude_client(lambda **kwargs: claude_response(reply))
+		with patch("anthropic.Anthropic", factory):
+			api.ask(question)
+		[row] = self.questions()
+		for value in (row.question, row.answer):
+			self.assertNotIn("<", value)
+			self.assertNotIn(">", value)
+		self.assertIn("onerror", row.question)  # the words are kept, only the markup goes
+		self.assertEqual(row.outcome, "Not covered")
+
+	def test_status_works_before_the_site_is_migrated(self):
+		with patch.object(frappe.db, "table_exists", return_value=False):
+			self.assertFalse(api.status()["sees_questions"])
+
+	def test_a_provider_outage_is_unavailable_not_not_covered(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		factory, _ = claude_client(lambda **kwargs: claude_response(text="", stop_reason="refusal"))
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch("kordalo_help.assistant.requests.post") as post,
+		):
+			result = api.ask("zzz qqq xxyyzz")  # no guide matches, so the other providers can't help
+		post.assert_not_called()
+		self.assertEqual(result["error"], "unavailable")
+		self.assertEqual([r.outcome for r in self.questions()], ["Unavailable"])
+
+	def test_old_questions_are_deleted(self):
+		frappe.db.delete("Help Question")
+		old = frappe.get_doc({"doctype": "Help Question", "question": "old", "outcome": "Answered"}).insert(
+			ignore_permissions=True
+		)
+		new = frappe.get_doc({"doctype": "Help Question", "question": "new", "outcome": "Answered"}).insert(
+			ignore_permissions=True
+		)
+		long_ago = frappe.utils.add_days(frappe.utils.now_datetime(), -(config.QUESTION_RETENTION_DAYS + 1))
+		frappe.db.set_value("Help Question", old.name, "creation", long_ago, update_modified=False)
+		assistant.delete_old_questions()
+		self.assertFalse(frappe.db.exists("Help Question", old.name))
+		self.assertTrue(frappe.db.exists("Help Question", new.name))
+
 
 class TestRomanUrdu(IntegrationTestCase):
 	def test_roman_urdu_words_search_like_the_guides(self):

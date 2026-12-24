@@ -311,6 +311,12 @@ frappe.ui.form.on("Client Site", {
 				() => call(frm, "refresh", {}, __("Checking {0}", [frm.doc.domain])),
 				__("Site")
 			);
+			// Questions the Help assistant couldn't fully answer on this site (collected on refresh).
+			frm.add_custom_button(
+				__("Help questions"),
+				() => frappe.set_route("List", "Help Gap", { client_site: frm.doc.name }),
+				__("Site")
+			);
 			if (status === "Active") {
 				frm.add_custom_button(
 					__("Suspend"),

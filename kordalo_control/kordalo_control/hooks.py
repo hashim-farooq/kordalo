@@ -18,5 +18,5 @@ after_install = "kordalo_control.install.after_install"
 boot_session = "kordalo_control.install.boot_session"
 
 scheduler_events = {
-	"daily_long": ["kordalo_control.api.refresh_all"],
+	"daily_long": ["kordalo_control.api.refresh_all", "kordalo_control.api.delete_old_help_gaps"],
 }

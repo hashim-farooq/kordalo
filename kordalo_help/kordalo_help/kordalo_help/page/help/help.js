@@ -33,6 +33,7 @@ class KordaloHelp {
 				<section class="kh-chat">
 					<div class="kh-chat-head">
 						<div class="kh-chat-title">${__("Ask the assistant")}</div>
+						<a class="kh-questions-link" href="/app/help-question" hidden>${__("Questions people asked")}</a>
 						<button class="btn btn-xs btn-default kh-clear">${__("Clear")}</button>
 					</div>
 					<div class="kh-chat-log"></div>
@@ -308,7 +309,78 @@ class KordaloHelp {
 			this.messages = [];
 			this.render_chat();
 		});
+		// "Did this help?" under each answer (same as the Help tab).
+		const $log = this.$body.find(".kh-chat-log");
+		$log.on("click", ".kh-feedback-up", (e) => this.send_feedback(e, true));
+		$log.on("click", ".kh-feedback-down", (e) => {
+			const message = this.message_for(e);
+			if (!message) return;
+			message.feedback = "note";
+			this.render_chat();
+			$log.find(".kh-feedback-note").last().trigger("focus");
+		});
+		$log.on("click", ".kh-feedback-send", (e) => this.send_feedback(e, false));
+		// Keep what they typed, so a redraw (a new question or answer) doesn't wipe it.
+		$log.on("input", ".kh-feedback-note", (e) => {
+			const message = this.message_for(e);
+			if (message) message.note = e.target.value;
+		});
+		$log.on("keydown", ".kh-feedback-note", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				this.send_feedback(e, false);
+			}
+		});
 		this.render_chat();
+	}
+
+	message_for(event) {
+		const index = Number($(event.target).closest(".kh-feedback").attr("data-index"));
+		const message = this.messages[index];
+		return message && message.role === "assistant" && message.question_id ? message : null;
+	}
+
+	send_feedback(event, helpful) {
+		const message = this.message_for(event);
+		if (!message || message.feedback === "sent") return;
+		const note = helpful
+			? ""
+			: ($(event.target).closest(".kh-feedback").find(".kh-feedback-note").val() || "").trim();
+		const before = message.feedback;
+		message.feedback = "sent";
+		this.render_chat();
+		this.call(
+			"feedback",
+			{ question_id: message.question_id, helpful: helpful ? 1 : 0, note },
+			"POST"
+		).catch(() => {
+			message.feedback = before === "note" ? "note" : null;
+			this.render_chat();
+		});
+	}
+
+	render_feedback(message, i) {
+		if (!message.question_id) return "";
+		if (message.feedback === "sent")
+			return `<div class="kh-feedback kh-muted">${__("Thanks, this helps improve the guides.")}</div>`;
+		if (message.feedback === "note")
+			return `<div class="kh-feedback" data-index="${i}">
+				<input class="kh-feedback-note" type="text" maxlength="500" aria-label="${__(
+					"What were you trying to do?"
+				)}" placeholder="${__(
+				"What were you trying to do? (optional; the owner and your Kordalo provider see it)"
+			)}" value="${this.esc(message.note || "")}">
+				<button class="btn btn-default btn-xs kh-feedback-send" type="button">${__("Send")}</button>
+			</div>`;
+		return `<div class="kh-feedback" data-index="${i}">
+			<span class="kh-muted">${__("Did this help?")}</span>
+			<button class="kh-feedback-up" type="button" aria-label="${__("Yes, it helped")}" title="${__(
+			"Yes, it helped"
+		)}">👍</button>
+			<button class="kh-feedback-down" type="button" aria-label="${__("No, it didn't help")}" title="${__(
+			"No, it didn't help"
+		)}">👎</button>
+		</div>`;
 	}
 
 	load_status() {
@@ -321,6 +393,7 @@ class KordaloHelp {
 	render_chat() {
 		const $log = this.$body.find(".kh-chat-log");
 		const enabled = !!this.status.enabled;
+		this.$body.find(".kh-questions-link").prop("hidden", !this.status.sees_questions);
 		this.$body.find(".kh-chat-form").toggle(enabled);
 		this.$body.find(".kh-clear").toggle(enabled && this.messages.length > 0);
 		if (!enabled) {
@@ -335,17 +408,17 @@ class KordaloHelp {
 		if (!this.messages.length) {
 			$log.html(
 				`<div class="kh-muted">${__(
-					"Ask how to do something in Kordalo. Answers come only from the guides and link to them."
+					"Ask how to do something in Kordalo. Answers come only from the guides and link to them. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
 				)}</div>`
 			);
 		} else {
-			$log.html(this.messages.map((m) => this.render_message(m)).join(""));
+			$log.html(this.messages.map((m, i) => this.render_message(m, i)).join(""));
 			$log.scrollTop($log.get(0).scrollHeight);
 		}
 		this.$body.find(".kh-chat-foot").text(__("{0} questions left today", [this.status.remaining || 0]));
 	}
 
-	render_message(message) {
+	render_message(message, i) {
 		if (message.role === "user") {
 			return `<div class="kh-msg kh-msg-user">${this.esc(message.content)}</div>`;
 		}
@@ -369,7 +442,10 @@ class KordaloHelp {
 					)
 					.join("")}</div>`
 			: "";
-		return `<div class="kh-msg kh-msg-assistant">${message.html}${sources}</div>`;
+		return `<div class="kh-msg kh-msg-assistant">${message.html}${sources}${this.render_feedback(
+			message,
+			i
+		)}</div>`;
 	}
 
 	ask() {
@@ -397,6 +473,7 @@ class KordaloHelp {
 						content: r.answer,
 						html: r.answer_html,
 						sources: r.sources,
+						question_id: r.question_id || null,
 					});
 				}
 				this.status.remaining = r.remaining;
