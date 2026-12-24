@@ -27,9 +27,15 @@ ANSWER_TAGS = {
 }  # fmt: skip
 
 
+# A path within Kordalo: "/" then anything but another "/" or a backslash, with no spaces, tabs, line
+# breaks or other control characters anywhere (a browser drops tabs and line breaks from a link, so
+# "/<tab>/x.example" would open x.example).
+_LOCAL_HREF = re.compile(r"/(?![/\\])[^\x00-\x20\x7f\\]*")
+
+
 def _only_local_links(element: str, attribute: str, value: str) -> str | None:
 	if element == "a" and attribute == "href":
-		return value if value.startswith("/") and not value.startswith(("//", "/\\")) else None
+		return value if _LOCAL_HREF.fullmatch(value) else None
 	return value
 
 

@@ -247,17 +247,29 @@
 			frappe.router && frappe.router.on("change", () => this.update_visibility());
 		}
 
+		// The chat is kept for this tab and this person only: after a logout, the next person to log
+		// in on the tab must not see it (answers can hold the balances and sales their role can see).
 		load() {
 			try {
-				return JSON.parse(sessionStorage.getItem(STORE) || "[]");
+				const kept = JSON.parse(sessionStorage.getItem(STORE) || "null");
+				if (kept && kept.user === frappe.session.user && Array.isArray(kept.messages))
+					return kept.messages;
+				sessionStorage.removeItem(STORE);
 			} catch (e) {
-				return [];
+				// Storage may be unavailable, or hold something else.
 			}
+			return [];
 		}
 
 		save() {
 			try {
-				sessionStorage.setItem(STORE, JSON.stringify(this.messages.slice(-MAX_HISTORY * 2)));
+				sessionStorage.setItem(
+					STORE,
+					JSON.stringify({
+						user: frappe.session.user,
+						messages: this.messages.slice(-MAX_HISTORY * 2),
+					})
+				);
 			} catch (e) {
 				// Storage may be unavailable (private window); the chat still works for this page.
 			}

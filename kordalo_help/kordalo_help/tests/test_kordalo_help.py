@@ -1015,6 +1015,9 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertIn('href="/app/help/selling/quotation"', html)
 		self.assertNotIn("<img", html)
 		self.assertNotIn("x.example", html)
+		# A browser drops tabs and line breaks from a link: "/<tab>/x.example" would leave Kordalo.
+		for sneaky in ("/&#9;/x.example/p", "/&#10;/x.example/p", "/&#13;\\x.example/p", "/\\x.example/p"):
+			self.assertNotIn("x.example", render.answer_to_safe_html(f'<a href="{sneaky}">x</a>'), sneaky)
 
 		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
 		factory, _ = claude_client(lambda **kwargs: claude_response(markdown + "\n\nSource: your data"))

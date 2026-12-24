@@ -27,7 +27,11 @@ then from the environment variable of the same name in upper case.
 | `groq_model`           | `GROQ_MODEL`           | `llama-3.3-70b-versatile`                  |
 | `openrouter_api_key`   | `OPENROUTER_API_KEY`   | (none: provider skipped)                   |
 | `openrouter_model`     | `OPENROUTER_MODEL`     | `meta-llama/llama-3.3-70b-instruct:free`   |
+| `help_ai_lookups`      | `HELP_AI_LOOKUPS`      | `1` (Claude may look up balances, stock and sales totals the asker can see; `0` turns it off) |
 
 Without any API key the guides and search still work and the chat says the assistant is unavailable.
-Only the question, the recent chat and matching guide excerpts are sent to the provider; never the
-user's name or email.
+Sent to the provider: the question, the recent chat, the screen name, a message Kordalo just showed
+(when the person includes it), the asker's role names and the guides (Claude reads them all; the
+other providers get matching excerpts). With `help_ai_lookups` on, Claude (and only Claude) also gets
+the results of the lookups it makes in the asker's data, run with the asker's permissions: customer,
+supplier and item names, balances, stock and sales totals. Never the user's name or email.
