@@ -8,10 +8,11 @@ written. Results are short, plain and JSON-safe; a refusal comes back as {"error
 assistant to explain.
 """
 
+import datetime
 from typing import Any
 
 import frappe
-from frappe.utils import flt, getdate, today
+from frappe.utils import flt, today
 
 MAX_MATCHES = 5
 MAX_TEXT = 140
@@ -58,8 +59,9 @@ TOOLS = [
 	),
 	_strict(
 		"sales_summary",
-		"Totals of submitted sales between two dates (both included), per company: sales invoices "
-		"plus Point of Sale sales not yet closed into an invoice. Work out the dates from today's "
+		"Totals of submitted sales between two dates (both included), per company: sales invoices, "
+		"Point of Sale sales not yet closed into an invoice, and sales made without an invoice. Amounts "
+		"are in the company's currency. Work out the dates from today's "
 		"date given in the question (e.g. 'today', 'this week', 'this month'). At most a year.",
 		{
 			"from_date": {"type": "string", "description": "First day, as YYYY-MM-DD."},
@@ -100,6 +102,14 @@ def summary(name: str, arguments: Any) -> str:
 
 def _text(value: Any) -> str:
 	return " ".join(str(value or "").split())[:MAX_TEXT]
+
+
+def _date(value: Any) -> datetime.date:
+	# Not frappe.utils.getdate: it shows the person an "Invalid Date" message even when caught.
+	try:
+		return datetime.date.fromisoformat(_text(value))
+	except ValueError:
+		raise Refused("Give both dates as real days, written YYYY-MM-DD.") from None
 
 
 def _companies() -> list:
@@ -144,8 +154,9 @@ def _party_balance(party_type: str, text: Any) -> dict:
 	for company in _companies():
 		total = frappe.db.sql(
 			"""SELECT SUM(debit - credit) FROM `tabGL Entry`
-			WHERE company = %s AND party_type = %s AND party = %s AND is_cancelled = 0""",
-			(company.name, party_type, party.name),
+			WHERE company = %s AND party_type = %s AND party = %s AND is_cancelled = 0
+				AND posting_date <= %s""",
+			(company.name, party_type, party.name, today()),
 		)[0][0]
 		if total is None:
 			continue
@@ -229,12 +240,7 @@ def stock_level(item: Any = None) -> dict:
 def sales_summary(from_date: Any = None, to_date: Any = None) -> dict:
 	if not frappe.has_permission("GL Entry", "read"):
 		raise Refused(NEEDS_ACCOUNTS)
-	try:
-		start, end = getdate(_text(from_date)), getdate(_text(to_date))
-	except Exception:
-		raise Refused("Give the dates as YYYY-MM-DD.") from None
-	if not start or not end:
-		raise Refused("Give both dates as YYYY-MM-DD.")
+	start, end = _date(from_date), _date(to_date)
 	if end < start:
 		start, end = end, start
 	if (end - start).days >= MAX_DAYS:
@@ -242,27 +248,55 @@ def sales_summary(from_date: Any = None, to_date: Any = None) -> dict:
 	companies = []
 	for company in _companies():
 		filters = {"company": company.name, "docstatus": 1, "posting_date": ["between", [start, end]]}
-		fields = ["base_net_total", "base_grand_total", "outstanding_amount", "is_return"]
-		rows = frappe.get_list("Sales Invoice", filters=filters, fields=fields, limit=MAX_INVOICES + 1)
+		invoice_fields = [
+			"base_net_total",
+			"base_grand_total",
+			"is_return",
+			"outstanding_amount",
+			"party_account_currency",
+			"conversion_rate",
+		]
+		rows = frappe.get_list(
+			"Sales Invoice", filters=filters, fields=invoice_fields, limit=MAX_INVOICES + 1
+		)
 		# Point of Sale sales not yet closed into a Sales Invoice (closed ones are counted above).
 		if frappe.db.table_exists("POS Invoice"):
 			rows += frappe.get_list(
 				"POS Invoice",
 				filters={**filters, "consolidated_invoice": ["is", "not set"]},
-				fields=fields,
+				fields=invoice_fields,
 				limit=MAX_INVOICES + 1,
 			)
+		# Sales made without an invoice (Trader Desk's "Sale (no invoice)"); never billed, so not
+		# counted twice. They have nothing outstanding to add.
+		unbilled = frappe.get_list(
+			"Delivery Note",
+			filters={**filters, "per_billed": 0},
+			fields=["base_net_total", "base_grand_total", "is_return"],
+			limit=MAX_INVOICES + 1,
+		)
+		rows += unbilled
 		if not rows:
 			continue
 		counted = rows[:MAX_INVOICES]
+
+		def unpaid(row) -> float:
+			# outstanding_amount is in the party account's currency; the totals are in the company's.
+			amount = flt(row.get("outstanding_amount"))
+			currency = row.get("party_account_currency")
+			if currency and currency != company.default_currency:
+				amount *= flt(row.get("conversion_rate")) or 1
+			return amount
+
 		totals = {
 			"company": company.name,
 			"currency": company.default_currency,
 			"sales": sum(1 for r in counted if not r.is_return),
 			"returns": sum(1 for r in counted if r.is_return),
+			"sales_without_invoice": sum(1 for r in unbilled if not r.is_return),
 			"net_sales": flt(sum(flt(r.base_net_total) for r in counted), 2),
 			"total_with_tax": flt(sum(flt(r.base_grand_total) for r in counted), 2),
-			"still_unpaid": flt(sum(flt(r.outstanding_amount) for r in counted), 2),
+			"still_unpaid_on_invoices": flt(sum(unpaid(r) for r in counted), 2),
 		}
 		if len(rows) > MAX_INVOICES:
 			totals["note"] = f"Only the first {MAX_INVOICES} sales were counted; ask for fewer days."

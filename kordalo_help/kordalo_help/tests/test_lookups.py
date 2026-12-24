@@ -55,7 +55,15 @@ class TestLookups(IntegrationTestCase):
 			"Customer", customer_name=name, customer_group=leaf("Customer Group"), territory=leaf("Territory")
 		)
 
-	def gl(self, party_type: str, party: str, debit: float = 0, credit: float = 0, cancelled: int = 0):
+	def gl(
+		self,
+		party_type: str,
+		party: str,
+		debit: float = 0,
+		credit: float = 0,
+		cancelled: int = 0,
+		day: str = DAY,
+	):
 		self.raw(
 			"GL Entry",
 			company=self.company,
@@ -64,7 +72,7 @@ class TestLookups(IntegrationTestCase):
 			debit=debit,
 			credit=credit,
 			is_cancelled=cancelled,
-			posting_date=DAY,
+			posting_date=day,
 		)
 
 	def user(self, email: str, roles: list[str]) -> str:
@@ -89,6 +97,7 @@ class TestLookups(IntegrationTestCase):
 		self.gl("Customer", customer.name, debit=700)
 		self.gl("Customer", customer.name, credit=200)
 		self.gl("Customer", customer.name, debit=999, cancelled=1)  # cancelled: not counted
+		self.gl("Customer", customer.name, credit=500, day="2099-01-01")  # post-dated: not yet
 		result = lookups.run("customer_balance", {"customer": customer.customer_name})
 		self.assertEqual(result["customer"], customer.name)
 		self.assertEqual(result["name"], customer.customer_name)
@@ -168,18 +177,35 @@ class TestLookups(IntegrationTestCase):
 		sale(net=7000, total=7000, day="2001-03-01")  # outside the dates
 		sale("POS Invoice", net=50, total=59)  # till not closed yet: counted
 		sale("POS Invoice", net=60, total=60, consolidated_invoice="SINV-X")  # in an invoice already
+		# owed in another currency: the unpaid amount is turned into the company's
+		sale(net=2800, total=2800, unpaid=10, party_account_currency="XYZ", conversion_rate=280)
+		# a sale without an invoice (Trader Desk) counts; one billed later is in its invoice already
+		self.raw("Delivery Note", company=self.company, posting_date=DAY, docstatus=1, per_billed=0,
+			base_net_total=30, base_grand_total=30, is_return=0)  # fmt: skip
+		self.raw("Delivery Note", company=self.company, posting_date=DAY, docstatus=1, per_billed=100,
+			base_net_total=40, base_grand_total=40, is_return=0)  # fmt: skip
 		result = lookups.run("sales_summary", {"from_date": "2001-01-31", "to_date": "2001-01-01"})
 		self.assertEqual((result["from"], result["to"]), ("2001-01-01", "2001-01-31"))  # swapped
 		row = next(r for r in result["companies"] if r["company"] == self.company)
 		self.assertEqual(
-			(row["sales"], row["returns"], row["net_sales"], row["total_with_tax"], row["still_unpaid"]),
-			(2, 1, 950, 1121, 180),
+			(row["sales"], row["returns"], row["sales_without_invoice"]),
+			(4, 1, 1),
+		)
+		self.assertEqual(
+			(row["net_sales"], row["total_with_tax"], row["still_unpaid_on_invoices"]),
+			(3780, 3951, 2980),
 		)
 
 	def test_sales_summary_dates(self):
+		frappe.local.message_log = []
 		self.assertIn(
 			"YYYY-MM-DD", lookups.run("sales_summary", {"from_date": "yesterday", "to_date": DAY})["error"]
 		)
+		for bad in ("2026-02-30", ""):
+			self.assertIn(
+				"real days", lookups.run("sales_summary", {"from_date": bad, "to_date": DAY})["error"]
+			)
+		self.assertEqual(frappe.local.message_log, [])  # no "Invalid Date" message for the person
 		self.assertIn(
 			"a year", lookups.run("sales_summary", {"from_date": "2000-01-01", "to_date": DAY})["error"]
 		)
