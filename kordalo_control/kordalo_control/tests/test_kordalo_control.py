@@ -361,6 +361,27 @@ class TestHelpGaps(IntegrationTestCase):
 		self.assertEqual((q2.outcome, q2.feedback), ("", ""))
 		self.assertEqual(api.store_help_questions(doc.name, "not a list"), 0)
 
+	def test_text_from_client_sites_is_stored_as_plain_text(self):
+		doc, _ = insert_site("kctest-gaps4")
+		row = {
+			"name": "q1",
+			"question": "<b>record</b> a sale",
+			"outcome": "Not covered",
+			"creation": "2026-12-20 10:00:00",
+		}
+		api.store_help_questions(doc.name, [row])
+		# The update path (feedback given later) bypasses Frappe's own cleaning.
+		api.store_help_questions(
+			doc.name,
+			[{**row, "feedback": "Not helpful", "feedback_note": '<img src=x onerror="alert(1)">bad'}],
+		)
+		[gap] = self.gaps(doc.name)
+		for value in (gap.question, gap.feedback_note):
+			self.assertNotIn("<", value)
+			self.assertNotIn(">", value)
+		self.assertIn("record", gap.question)
+		self.assertIn("bad", gap.feedback_note)
+
 	def test_old_help_gaps_are_deleted(self):
 		doc, _ = insert_site("kctest-gaps3")
 		api.store_help_questions(
@@ -371,6 +392,14 @@ class TestHelpGaps(IntegrationTestCase):
 		frappe.db.set_value("Help Gap", old, "creation", long_ago, update_modified=False)
 		api.delete_old_help_gaps()
 		self.assertEqual([g.remote_id for g in self.gaps(doc.name)], ["new"])
+
+	def test_deleting_a_deleted_sites_record_takes_its_help_gaps(self):
+		doc, _ = insert_site("kctest-gaps5")
+		api.store_help_questions(doc.name, [{"name": "q1", "question": "x", "outcome": "Not covered"}])
+		doc.db_set("status", "Deleted")
+		frappe.delete_doc("Client Site", doc.name)  # not forced: links are checked
+		self.assertFalse(frappe.db.exists("Client Site", doc.name))
+		self.assertFalse(frappe.db.exists("Help Gap", {"client_site": doc.name}))
 
 	def test_only_system_managers_see_help_gaps(self):
 		self.assertTrue(frappe.has_permission("Help Gap", "read", user="Administrator"))

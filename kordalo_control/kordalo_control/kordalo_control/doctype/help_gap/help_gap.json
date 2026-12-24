@@ -3,7 +3,7 @@
  "allow_rename": 0,
  "autoname": "hash",
  "creation": "2026-12-24 12:00:00.000000",
- "description": "Questions the Help assistant couldn't fully answer on client sites (collected daily and on Refresh, without who asked). Mark each Done once a guide covers it.",
+ "description": "Questions the Help assistant couldn't fully answer on client sites (collected daily and on Refresh, without who asked). Mark each Done once a guide covers it. Kept for 180 days.",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",

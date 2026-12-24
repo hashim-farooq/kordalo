@@ -471,6 +471,25 @@ describe("Help tab, did this help?", () => {
     );
   });
 
+  it("keeps a typed note when the chat is redrawn", async () => {
+    t = boot();
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await t.ask("how do I sell on credit?");
+    t.feedback_row().querySelector(".kh-feedback-down").click();
+    const note = t.feedback_row().querySelector(".kh-feedback-note");
+    note.value = "I wanted the POS";
+    note.dispatchEvent(new t.window.Event("input", { bubbles: true }));
+    t.widget.render(); // e.g. another question was asked meanwhile
+    assert.equal(
+      t.feedback_row().querySelector(".kh-feedback-note").value,
+      "I wanted the POS"
+    );
+    t.feedback_row().querySelector(".kh-feedback-send").click();
+    await until(() => t.fed().length);
+    assert.equal(t.fed()[0].note, "I wanted the POS");
+  });
+
   it("offers the buttons again if sending fails", async () => {
     t = boot({ feedback_fails: true });
     t.widget.toggle(true);

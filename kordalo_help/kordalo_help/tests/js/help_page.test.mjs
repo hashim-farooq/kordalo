@@ -177,6 +177,21 @@ describe("Help page assistant", () => {
     });
   });
 
+  it("keeps a typed note when the chat is redrawn", async () => {
+    t = boot();
+    await until(() => t.help.status.remaining === 9);
+    await t.ask("how do I sell on credit?");
+    t.row().querySelector(".kh-feedback-down").click();
+    const note = t.row().querySelector(".kh-feedback-note");
+    note.value = "wrong screen";
+    note.dispatchEvent(new t.window.Event("input", { bubbles: true }));
+    t.help.render_chat();
+    assert.equal(
+      t.row().querySelector(".kh-feedback-note").value,
+      "wrong screen"
+    );
+  });
+
   it("shows no buttons for an answer without a question id", async () => {
     t = boot({
       ask_reply: {

@@ -38,7 +38,7 @@ Under each answer the assistant asks **Did this help?**
 1. Click 👍 if it did.
 2. Click 👎 if it didn't, type what you were trying to do (you can leave it empty), and click **Send**.
 
-Your answer goes to the owner of your Kordalo, so the guides can be improved where they fall short.
+Your answer and note go to the owner of your Kordalo. For questions the guides can't answer, or answers marked 👎, the question, the message on your screen and your note also go to your Kordalo provider (without your name), so the guides can be improved for everyone. Don't type passwords or customers' private details.
 
 ## For the owner: what people asked
 
@@ -48,7 +48,7 @@ The assistant keeps every question asked on your Kordalo for 180 days, with what
 2. Click **Questions people asked**, next to **Ask the assistant**.
 3. Use the **Outcome** filter to see the questions it could not answer (**Not covered**) or that need you (**Needs someone else**), and the **Feedback** filter for answers marked 👎.
 
-Your Kordalo provider sees the unanswered questions too (without who asked), so the guides can be improved for everyone.
+Your Kordalo provider sees the unanswered and 👎 questions too (without who asked), and keeps them for 180 days, so the guides can be improved for everyone.
 
 ## When the assistant is off
 

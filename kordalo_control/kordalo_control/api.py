@@ -1,4 +1,5 @@
 import ipaddress
+import re
 
 import frappe
 from frappe import _
@@ -171,7 +172,7 @@ HELP_GAP = "Help Gap"
 HELP_GAP_TEXT_FIELDS = ("question", "feedback_note", "screen", "screen_error")
 HELP_OUTCOMES = ("Answered", "Not covered", "Needs someone else", "Unavailable")
 HELP_FEEDBACK = ("Helpful", "Not helpful")
-HELP_GAP_RETENTION_DAYS = 365
+HELP_GAP_RETENTION_DAYS = 180  # the same as on the client sites
 
 
 def store_help_questions(site: str, questions: list[dict]) -> int:
@@ -182,7 +183,7 @@ def store_help_questions(site: str, questions: list[dict]) -> int:
 		remote_id = str(question.get("name") or "")[:140] if isinstance(question, dict) else ""
 		if not remote_id:
 			continue
-		values = {field: str(question.get(field) or "") for field in HELP_GAP_TEXT_FIELDS}
+		values = {field: _plain(question.get(field)) for field in HELP_GAP_TEXT_FIELDS}
 		outcome, feedback = question.get("outcome"), question.get("feedback")
 		values["outcome"] = outcome if outcome in HELP_OUTCOMES else ""
 		values["feedback"] = feedback if feedback in HELP_FEEDBACK else ""
@@ -201,6 +202,12 @@ def store_help_questions(site: str, questions: list[dict]) -> int:
 		).insert(ignore_permissions=True)
 		added += 1
 	return added
+
+
+def _plain(value) -> str:
+	"""Text from a client site, as plain text: its users typed it, and it is shown here in lists and
+	reports (updates bypass Frappe's own cleaning), so no markup may survive."""
+	return re.sub(r"[<>\x00-\x08\x0b-\x1f\x7f]", " ", str(value or "")).strip()[:2000]
 
 
 def delete_old_help_gaps() -> None:

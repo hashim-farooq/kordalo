@@ -831,6 +831,13 @@ class TestKordaloHelp(IntegrationTestCase):
 		row = frappe.db.get_value("Help Question", question_id, ["feedback", "feedback_note"], as_dict=True)
 		self.assertEqual((row.feedback, row.feedback_note), ("Helpful", ""))
 
+		# Stored as plain text: lists, reports and the admin panel show it.
+		api.feedback(question_id, helpful=0, note='<img src=x onerror="alert(1)">wrong <b>steps</b>')
+		note = frappe.db.get_value("Help Question", question_id, "feedback_note")
+		self.assertNotIn("<", note)
+		self.assertNotIn(">", note)
+		self.assertIn("wrong", note)
+
 		with self.assertRaises(frappe.DoesNotExistError):
 			api.feedback("no-such-question", helpful=1)
 		frappe.set_user("kh_limited@example.com")
@@ -847,6 +854,23 @@ class TestKordaloHelp(IntegrationTestCase):
 			self.assertFalse(api.status()["sees_questions"])
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_status_works_before_the_site_is_migrated(self):
+		with patch.object(frappe.db, "table_exists", return_value=False):
+			self.assertFalse(api.status()["sees_questions"])
+
+	def test_a_provider_outage_is_unavailable_not_not_covered(self):
+		frappe.db.delete("Help Question")
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
+		factory, _ = claude_client(lambda **kwargs: claude_response(text="", stop_reason="refusal"))
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch("kordalo_help.assistant.requests.post") as post,
+		):
+			result = api.ask("zzz qqq xxyyzz")  # no guide matches, so the other providers can't help
+		post.assert_not_called()
+		self.assertEqual(result["error"], "unavailable")
+		self.assertEqual([r.outcome for r in self.questions()], ["Unavailable"])
 
 	def test_old_questions_are_deleted(self):
 		frappe.db.delete("Help Question")

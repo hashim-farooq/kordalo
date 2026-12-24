@@ -320,6 +320,11 @@ class KordaloHelp {
 			$log.find(".kh-feedback-note").last().trigger("focus");
 		});
 		$log.on("click", ".kh-feedback-send", (e) => this.send_feedback(e, false));
+		// Keep what they typed, so a redraw (a new question or answer) doesn't wipe it.
+		$log.on("input", ".kh-feedback-note", (e) => {
+			const message = this.message_for(e);
+			if (message) message.note = e.target.value;
+		});
 		$log.on("keydown", ".kh-feedback-note", (e) => {
 			if (e.key === "Enter") {
 				e.preventDefault();
@@ -362,7 +367,9 @@ class KordaloHelp {
 			return `<div class="kh-feedback" data-index="${i}">
 				<input class="kh-feedback-note" type="text" maxlength="500" aria-label="${__(
 					"What were you trying to do?"
-				)}" placeholder="${__("What were you trying to do? (optional)")}">
+				)}" placeholder="${__("What were you trying to do? (optional)")}" value="${this.esc(
+				message.note || ""
+			)}">
 				<button class="btn btn-default btn-xs kh-feedback-send" type="button">${__("Send")}</button>
 			</div>`;
 		return `<div class="kh-feedback" data-index="${i}">
@@ -401,7 +408,7 @@ class KordaloHelp {
 		if (!this.messages.length) {
 			$log.html(
 				`<div class="kh-muted">${__(
-					"Ask how to do something in Kordalo. Answers come only from the guides and link to them. Your questions are kept so the owner can improve the guides."
+					"Ask how to do something in Kordalo. Answers come only from the guides and link to them. Your questions are kept so the owner can improve the guides; ones the guides can't answer also go to your Kordalo provider, without your name."
 				)}</div>`
 			);
 		} else {

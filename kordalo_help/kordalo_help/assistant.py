@@ -266,6 +266,7 @@ def complete(
 	providers = config.configured_providers()
 	if not providers:
 		raise AssistantUnavailable(UNAVAILABLE_MESSAGE)
+	failed = False
 	for provider in providers:
 		try:
 			if provider.kind == "anthropic":
@@ -277,11 +278,14 @@ def complete(
 			messages = build_messages(asked, history, sections, index, error)
 			return chat_completion(provider, messages), provider.name
 		except ProviderError as failure:
+			failed = True
 			frappe.logger("kordalo_help").warning(
 				f"Help assistant provider {failure.provider} (model {provider.model}) failed, "
 				f"trying the next one: {failure.reason}"
 			)
-	if not sections:
+	# "Not covered" only when nobody could have answered it; if a provider tried and failed (Claude
+	# down, say), we don't know whether the guides cover it.
+	if not sections and not failed:
 		raise NotCovered
 	raise AssistantUnavailable(ALL_FAILED_MESSAGE)
 

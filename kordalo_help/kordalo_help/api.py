@@ -1,5 +1,6 @@
 """Whitelisted endpoints for the Help page. All of them require a logged-in user."""
 
+import re
 from typing import Any
 
 import frappe
@@ -87,7 +88,11 @@ def status() -> dict[str, Any]:
 		"daily_limit": config.daily_limit(),
 		"remaining": assistant.remaining_today(),
 		# The owner (System Manager) sees what people asked, on the Help page.
-		"sees_questions": bool(frappe.has_permission(assistant.QUESTION_DOCTYPE, "read")),
+		# (Before a deploy has migrated this site the doctype doesn't exist yet.)
+		"sees_questions": bool(
+			frappe.db.table_exists(assistant.QUESTION_DOCTYPE)
+			and frappe.has_permission(assistant.QUESTION_DOCTYPE, "read")
+		),
 	}
 
 
@@ -130,7 +135,9 @@ def feedback(question_id: str | None = None, helpful: Any = None, note: str | No
 		# The same answer whether it doesn't exist or isn't theirs: never reveal other people's questions.
 		frappe.throw(_("This answer was not found."), frappe.DoesNotExistError)
 	is_helpful = str(helpful).strip().lower() in ("1", "true", "yes")
-	text = " ".join(str(note or "").split())[:MAX_NOTE_CHARS]
+	# Plain text only, like the on-screen message: it is shown in lists and reports and copied to
+	# the admin panel, so no markup may survive.
+	text = " ".join(re.sub(r"[<>\x00-\x1f\x7f]", " ", str(note or "")).split())[:MAX_NOTE_CHARS]
 	frappe.db.set_value(
 		assistant.QUESTION_DOCTYPE,
 		name,

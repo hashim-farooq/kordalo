@@ -204,6 +204,11 @@
 				this.$log.find(".kh-feedback-note").last().trigger("focus");
 			});
 			this.$log.on("click", ".kh-feedback-send", (e) => this.send_feedback(e, false));
+			// Keep what they typed, so a redraw (a new question or answer) doesn't wipe it.
+			this.$log.on("input", ".kh-feedback-note", (e) => {
+				const message = this.message_for(e);
+				if (message) message.note = e.target.value;
+			});
 			this.$log.on("keydown", ".kh-feedback-note", (e) => {
 				if (e.key === "Enter") {
 					e.preventDefault();
@@ -291,7 +296,7 @@
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
 							: __(
-									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides."
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides; ones the guides can't answer also go to your Kordalo provider, without your name."
 							  )
 					}</p>`
 				);
@@ -316,7 +321,9 @@
 				return `<div class="kh-feedback" data-index="${i}">
 					<input class="kh-feedback-note" type="text" maxlength="500" aria-label="${__(
 						"What were you trying to do?"
-					)}" placeholder="${__("What were you trying to do? (optional)")}">
+					)}" placeholder="${__("What were you trying to do? (optional)")}" value="${esc(
+					m.note || ""
+				)}">
 					<button class="btn btn-default btn-xs kh-feedback-send" type="button">${__("Send")}</button>
 				</div>`;
 			return `<div class="kh-feedback" data-index="${i}">
