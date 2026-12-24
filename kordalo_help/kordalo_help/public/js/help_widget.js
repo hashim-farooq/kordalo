@@ -126,9 +126,14 @@
 		}
 		if (view === "Workspaces") return name ? `${__(name)} area` : "apps screen";
 		// The router may not have resolved yet: fall back to the address, e.g. /desk/sales-invoice/new.
+		// Only its first two parts (the view and the document type): the rest can be a record's name,
+		// such as a customer's, which must not travel with the question.
 		const path = location.pathname.replace(/^\/(desk|app)\/?/, "").replace(/\/$/, "");
 		if (!path) return "apps screen";
-		const words = path.split("/").map((part) => decodeURIComponent(part).replace(/-/g, " "));
+		const words = path
+			.split("/")
+			.slice(0, 2)
+			.map((part) => decodeURIComponent(part).replace(/-/g, " "));
 		return words[1] === "new" ? `${words[0]} form (new)` : words.join(" ");
 	}
 
@@ -296,7 +301,7 @@
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
 							: __(
-									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎 (with your note), also go to your Kordalo provider, without your name."
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
 							  )
 					}</p>`
 				);

@@ -70,10 +70,12 @@ function boot({
   status_fails = 0,
   status_failure = "red",
   feedback_fails = false,
+  route = ["Form", "Sales Invoice", "ACC-SINV-0001"],
+  url = "http://localhost/app/sales-invoice/ACC-SINV-0001",
   delays = {},
 } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
-    url: "http://localhost/app/sales-invoice/ACC-SINV-0001",
+    url,
     runScripts: "outside-only",
   });
   const { window } = dom;
@@ -131,7 +133,7 @@ function boot({
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;"),
     },
-    get_route: () => ["Form", "Sales Invoice", "ACC-SINV-0001"],
+    get_route: () => route,
     router: { on() {} },
     // Like Frappe's: returns the jqXHR (a jQuery promise with then/catch but no finally).
     call(opts) {
@@ -256,6 +258,19 @@ describe("Help tab", () => {
     assert.equal(t.widget.busy, false);
     await t.ask("and then?");
     assert.equal(t.asked().length, 2, "a second question is sent too");
+  });
+
+  it("never puts a record's name in the screen it sends", async () => {
+    // A screen the widget doesn't know falls back to the address; only its view and document type.
+    const t2 = boot({
+      route: ["print", "Customer", "Talha Butt"],
+      url: "http://localhost/app/print/Customer/Talha%20Butt",
+    });
+    t2.widget.toggle(true);
+    await until(() => t2.widget.status);
+    await t2.ask("how do I print this?");
+    assert.equal(t2.asked()[0].screen, "print Customer");
+    t2.window.close();
   });
 
   it("tells the assistant the screen and the document's status", async () => {

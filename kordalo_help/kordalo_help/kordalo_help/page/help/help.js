@@ -408,7 +408,7 @@ class KordaloHelp {
 		if (!this.messages.length) {
 			$log.html(
 				`<div class="kh-muted">${__(
-					"Ask how to do something in Kordalo. Answers come only from the guides and link to them. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎 (with your note), also go to your Kordalo provider, without your name."
+					"Ask how to do something in Kordalo. Answers come only from the guides and link to them. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
 				)}</div>`
 			);
 		} else {

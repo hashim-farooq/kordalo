@@ -265,16 +265,18 @@ class TestRemote(IntegrationTestCase):
 		not_covered = question("send offers on whatsapp", "Not covered")
 		needs = question("change fiscal year", "Needs someone else")
 		thumbs_down = question("record a sale", feedback="Not helpful")
+		needs_thumbs_down = question("cancel an invoice", "Needs someone else", feedback="Not helpful")
 		question("too old", "Not covered", days_ago=remote.HELP_QUESTION_DAYS + 1)
 
 		rows = remote.help_questions()
 		# "Needs someone else" is about permissions inside the business: it stays on the site.
-		self.assertEqual({r["name"] for r in rows}, {not_covered, thumbs_down})
+		# ...unless its answer got a thumbs down.
+		self.assertEqual({r["name"] for r in rows}, {not_covered, thumbs_down, needs_thumbs_down})
 		self.assertNotIn(needs, {r["name"] for r in rows})
 		for row in rows:
 			self.assertNotIn("owner", row)
 			self.assertIsInstance(row["creation"], str)
-		self.assertEqual(len(remote.stats()["help_questions"]), 2)
+		self.assertEqual(len(remote.stats()["help_questions"]), 3)
 		frappe.db.delete("Help Question")
 
 
