@@ -261,16 +261,34 @@ describe("Help tab", () => {
   });
 
   it("never puts a record's name in the screen it sends", async () => {
-    // A screen the widget doesn't know falls back to the address; only its view and document type.
-    const t2 = boot({
-      route: ["print", "Customer", "Talha Butt"],
-      url: "http://localhost/app/print/Customer/Talha%20Butt",
-    });
-    t2.widget.toggle(true);
-    await until(() => t2.widget.status);
-    await t2.ask("how do I print this?");
-    assert.equal(t2.asked()[0].screen, "print Customer");
-    t2.window.close();
+    // Screens the widget doesn't know fall back to the address: never a record's name.
+    const cases = [
+      [
+        ["print", "Customer", "Talha Butt"],
+        "/app/print/Customer/Talha%20Butt",
+        "print Customer",
+      ],
+      // a link to a record the person can't read: the router leaves the raw route
+      [["customer", "Talha Butt"], "/desk/customer/Talha%20Butt", "customer"],
+      [
+        ["sales-invoice", "new"],
+        "/app/sales-invoice/new",
+        "sales invoice form (new)",
+      ],
+      [
+        ["sales-invoice", "view", "report"],
+        "/app/sales-invoice/view/report",
+        "sales invoice report",
+      ],
+    ];
+    for (const [route, path, expected] of cases) {
+      const t2 = boot({ route, url: `http://localhost${path}` });
+      t2.widget.toggle(true);
+      await until(() => t2.widget.status);
+      await t2.ask("why can't I open this?");
+      assert.equal(t2.asked()[0].screen, expected, path);
+      t2.window.close();
+    }
   });
 
   it("tells the assistant the screen and the document's status", async () => {

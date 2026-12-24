@@ -125,16 +125,17 @@
 			return tab ? `Trader Desk, ${tab} tab` : "Trader Desk";
 		}
 		if (view === "Workspaces") return name ? `${__(name)} area` : "apps screen";
-		// The router may not have resolved yet: fall back to the address, e.g. /desk/sales-invoice/new.
-		// Only its first two parts (the view and the document type): the rest can be a record's name,
-		// such as a customer's, which must not travel with the question.
+		// The router may not have resolved yet (or the person can't open what the address names): fall
+		// back to the address, e.g. /desk/sales-invoice/new. Never a record's name, such as a
+		// customer's: only the document type (or page), plus "new", a list view's type, or the
+		// document type after "print".
 		const path = location.pathname.replace(/^\/(desk|app)\/?/, "").replace(/\/$/, "");
 		if (!path) return "apps screen";
-		const words = path
-			.split("/")
-			.slice(0, 2)
-			.map((part) => decodeURIComponent(part).replace(/-/g, " "));
-		return words[1] === "new" ? `${words[0]} form (new)` : words.join(" ");
+		const words = path.split("/").map((part) => decodeURIComponent(part).replace(/-/g, " "));
+		if (words[0] === "print") return words[1] ? `print ${words[1]}` : "print";
+		if (words[1] === "new") return `${words[0]} form (new)`;
+		if (words[1] === "view" && words[2]) return `${words[0]} ${words[2]}`;
+		return words[0];
 	}
 
 	class HelpWidget {
