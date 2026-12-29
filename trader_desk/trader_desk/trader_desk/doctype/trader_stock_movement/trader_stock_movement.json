@@ -1,0 +1,148 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "",
+ "creation": "2026-12-28 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "stock_item",
+  "posting_date",
+  "issued",
+  "received",
+  "correction",
+  "purchase_edited",
+  "purchase_supplier",
+  "per_unit",
+  "cost"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "stock_item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "options": "Trader Stock Item",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Date",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "issued",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Issued",
+   "non_negative": 1,
+   "precision": "6"
+  },
+  {
+   "fieldname": "received",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Received",
+   "non_negative": 1,
+   "precision": "6"
+  },
+  {
+   "description": "Counted stock minus what the register expected.",
+   "fieldname": "correction",
+   "fieldtype": "Float",
+   "label": "Recount Correction",
+   "precision": "6"
+  },
+  {
+   "default": "0",
+   "description": "This day has its own supplier and weight instead of the item's.",
+   "fieldname": "purchase_edited",
+   "fieldtype": "Check",
+   "label": "Purchase Edited",
+   "read_only": 1
+  },
+  {
+   "fieldname": "purchase_supplier",
+   "fieldtype": "Data",
+   "label": "Supplier"
+  },
+  {
+   "fieldname": "per_unit",
+   "fieldtype": "Float",
+   "label": "Per",
+   "non_negative": 1,
+   "precision": "6"
+  },
+  {
+   "fieldname": "cost",
+   "fieldtype": "Currency",
+   "label": "Cost in Rs.",
+   "non_negative": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-28 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Trader Desk",
+ "name": "Trader Stock Movement",
+ "naming_rule": "",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "stock_item",
+ "track_changes": 1
+}
