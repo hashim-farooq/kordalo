@@ -1,0 +1,102 @@
+.stock-register .sr-tabs {
+	margin-bottom: var(--margin-md);
+	flex-wrap: wrap;
+}
+.stock-register .sr-tabs .nav-link {
+	cursor: pointer;
+}
+.stock-register .sr-toolbar {
+	display: flex;
+	gap: var(--margin-sm);
+	flex-wrap: wrap;
+	align-items: center;
+	margin-bottom: var(--margin-md);
+}
+.stock-register .sr-search {
+	width: 200px;
+}
+.stock-register .sr-table-wrap {
+	overflow: auto;
+	max-height: 75vh;
+}
+.stock-register table.sr-table {
+	width: 100%;
+	font-size: var(--text-sm);
+	border-collapse: separate;
+	border-spacing: 0;
+}
+.stock-register table.sr-table th,
+.stock-register table.sr-table td {
+	padding: 5px 8px;
+	border-bottom: 1px solid var(--border-color);
+	white-space: nowrap;
+}
+.stock-register table.sr-table thead {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: var(--card-bg);
+}
+.stock-register table.sr-table .num {
+	text-align: right;
+}
+.stock-register table.sr-table .rtl {
+	text-align: right;
+}
+.stock-register table.sr-table tfoot td {
+	font-weight: 600;
+}
+.stock-register table.sr-table input {
+	display: inline-block;
+	width: 84px;
+	text-align: right;
+}
+.stock-register table.sr-table input.sr-text {
+	width: 180px;
+	text-align: left;
+}
+.stock-register .sr-sticky {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--card-bg);
+}
+.stock-register .sr-day-head {
+	text-align: center;
+}
+.stock-register .sr-day-start,
+.stock-register .sr-day-head {
+	border-left: 1px solid var(--border-color);
+}
+.stock-register .sr-urdu {
+	color: var(--text-muted);
+	text-align: left;
+}
+.stock-register .sr-note {
+	color: var(--text-muted);
+	font-size: var(--text-xs);
+	font-weight: normal;
+}
+.stock-register .sr-empty {
+	color: var(--text-muted);
+}
+.stock-register .sr-negative {
+	color: var(--red-600);
+}
+.stock-register .sr-saving {
+	opacity: 0.6;
+}
+.stock-register input.sr-failed {
+	background: var(--bg-red);
+	border-color: var(--red-500);
+}
+.stock-register .sr-invalid {
+	border-color: var(--red-500);
+}
+.stock-register .sr-section {
+	margin-bottom: var(--margin-lg);
+}
+.stock-register .sr-none {
+	color: var(--text-muted);
+	padding: var(--padding-md) 0;
+}
