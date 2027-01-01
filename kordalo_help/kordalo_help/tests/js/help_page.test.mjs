@@ -32,7 +32,12 @@ async function until(condition, ms = 3000) {
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 // ask_delay holds back the answer (ms), so a test can send the answer so far meanwhile (emit).
-function boot({ sees_questions = true, ask_reply = null, ask_delay = 0 } = {}) {
+function boot({
+  sees_questions = true,
+  ask_reply = null,
+  ask_delay = 0,
+  suggestions = [],
+} = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/app/help",
     runScripts: "outside-only",
@@ -45,7 +50,13 @@ function boot({ sees_questions = true, ask_reply = null, ask_delay = 0 } = {}) {
   const calls = [];
   const listeners = {};
   const replies = {
-    status: { enabled: true, daily_limit: 50, remaining: 9, sees_questions },
+    status: {
+      enabled: true,
+      daily_limit: 50,
+      remaining: 9,
+      sees_questions,
+      suggestions,
+    },
     list_guides: [],
     search: [],
     ask: ask_reply || {
@@ -146,6 +157,25 @@ describe("Help page assistant", () => {
   let t;
   afterEach(() => t && t.window.close());
 
+  it("offers questions to start with, and asks the one that is clicked", async () => {
+    t = boot({ suggestions: ["Who owes me <b>most</b>?", "How do I sell?"] });
+    await until(() => t.help.status.remaining === 9);
+    const buttons = () => [
+      ...t.window.document.querySelectorAll(".kh-chat-log .kh-suggestion"),
+    ];
+    assert.deepEqual(
+      buttons().map((b) => b.textContent),
+      ["Who owes me <b>most</b>?", "How do I sell?"]
+    );
+    buttons()[1].click();
+    assert.deepEqual(
+      t.asked().map((a) => a.question),
+      ["How do I sell?"]
+    );
+    assert.equal(buttons().length, 0); // only in an empty chat
+    await until(() => !t.help.busy);
+  });
+
   it("shows the answer while it is written, as plain text, then the full answer", async () => {
     t = boot({ ask_delay: 150 });
     await until(() => t.help.status.remaining === 9);
@@ -158,7 +188,13 @@ describe("Help page assistant", () => {
     t.emit("kordalo_help_answer", {
       id: stream_id,
       text: "",
-      looking_up: true,
+      looking_up: "guides",
+    });
+    assert.equal(bubble().textContent, "Reading the guides…");
+    t.emit("kordalo_help_answer", {
+      id: stream_id,
+      text: "",
+      looking_up: "data",
     });
     assert.equal(bubble().textContent, "Checking your data…");
     const sneaky = "Ali owes <img src=x onerror=alert(1)> Rs";

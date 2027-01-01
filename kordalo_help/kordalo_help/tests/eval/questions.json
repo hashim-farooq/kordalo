@@ -637,5 +637,204 @@
   "expected": [
    "getting-started/apps-screen-and-search"
   ]
+ },
+ {
+  "question": "customer ne maal mangwaya hai, pehle sales order kaise banau",
+  "expected": [
+   "selling/quotations-and-sales-orders"
+  ]
+ },
+ {
+  "question": "How do I make a quotation for a customer?",
+  "expected": [
+   "selling/quotations-and-sales-orders"
+  ]
+ },
+ {
+  "question": "goods sent but bill will be made later, delivery note",
+  "expected": [
+   "selling/delivery-notes"
+  ]
+ },
+ {
+  "question": "wholesale and retail price alag alag kaise rakhun",
+  "expected": [
+   "selling/prices-and-discounts"
+  ]
+ },
+ {
+  "question": "How do I order goods from a supplier with a purchase order?",
+  "expected": [
+   "buying/purchase-orders-and-receipts"
+  ]
+ },
+ {
+  "question": "godown se dukan me maal transfer karna hai",
+  "expected": [
+   "stock/moving-and-writing-off-stock"
+  ]
+ },
+ {
+  "question": "how to write off damaged stock",
+  "expected": [
+   "stock/moving-and-writing-off-stock"
+  ]
+ },
+ {
+  "question": "expiry date of batches, which will expire soon",
+  "expected": [
+   "stock/batches-expiry-and-serial-numbers"
+  ]
+ },
+ {
+  "question": "tell me automatically when an item is running low, reorder level",
+  "expected": [
+   "stock/low-stock-and-reordering"
+  ]
+ },
+ {
+  "question": "add freight and customs to the cost of goods",
+  "expected": [
+   "stock/freight-and-import-costs"
+  ]
+ },
+ {
+  "question": "sales tax gst kaise lagana hai invoice pe",
+  "expected": [
+   "accounting/sales-tax"
+  ]
+ },
+ {
+  "question": "match my bank statement with kordalo",
+  "expected": [
+   "accounting/bank-reconciliation"
+  ]
+ },
+ {
+  "question": "set a credit limit for a customer",
+  "expected": [
+   "accounting/credit-limits-and-payment-terms"
+  ]
+ },
+ {
+  "question": "how do I make a budget for expenses",
+  "expected": [
+   "accounting/cost-centers-and-budgets"
+  ]
+ },
+ {
+  "question": "supplier ko dollar me payment karni hai exchange rate",
+  "expected": [
+   "accounting/foreign-currency"
+  ]
+ },
+ {
+  "question": "lock last month so nobody can change old entries",
+  "expected": [
+   "accounting/closing-a-month-or-year"
+  ]
+ },
+ {
+  "question": "depreciation of a machine fixed asset",
+  "expected": [
+   "accounting/fixed-assets"
+  ]
+ },
+ {
+  "question": "make mix masala from raw spices, recipe bom work order",
+  "expected": [
+   "production/recipes-and-work-orders"
+  ]
+ },
+ {
+  "question": "keep track of leads and follow up new customers",
+  "expected": [
+   "crm-projects-support/leads-and-opportunities"
+  ]
+ },
+ {
+  "question": "staff timesheet for a project",
+  "expected": [
+   "crm-projects-support/projects-tasks-and-timesheets"
+  ]
+ },
+ {
+  "question": "record a customer complaint warranty claim",
+  "expected": [
+   "crm-projects-support/complaints-warranty-and-quality"
+  ]
+ },
+ {
+  "question": "put my shop logo on the bill print letterhead",
+  "expected": [
+   "settings-and-data/printing-and-letterhead"
+  ]
+ },
+ {
+  "question": "bill ka pdf whatsapp pe bhejna hai",
+  "expected": [
+   "settings-and-data/printing-and-letterhead"
+  ]
+ },
+ {
+  "question": "connect gmail so invoices can be emailed",
+  "expected": [
+   "settings-and-data/sending-email"
+  ]
+ },
+ {
+  "question": "import 500 items from excel",
+  "expected": [
+   "settings-and-data/importing-data"
+  ]
+ },
+ {
+  "question": "galat invoice ban gayi submit bhi ho gayi, ab kaise theek karun",
+  "expected": [
+   "settings-and-data/fixing-mistakes"
+  ]
+ },
+ {
+  "question": "export invoice list to excel",
+  "expected": [
+   "settings-and-data/lists-filters-and-exports"
+  ]
+ },
+ {
+  "question": "staff should not see profit, limit what a user can see",
+  "expected": [
+   "settings-and-data/limiting-what-people-see"
+  ]
+ },
+ {
+  "question": "is there a backup of my data?",
+  "expected": [
+   "settings-and-data/backups-and-safety"
+  ]
+ },
+ {
+  "question": "what should a storekeeper do every day in kordalo",
+  "expected": [
+   "getting-started/who-does-what"
+  ]
+ },
+ {
+  "question": "system user hai phir bhi admin nahi, system manager kya hota hai",
+  "expected": [
+   "getting-started/who-does-what",
+   "companies-and-users/users-and-roles"
+  ]
+ },
+ {
+  "question": "Insufficient Stock error kyun aa raha hai",
+  "expected": [
+   "getting-started/common-messages"
+  ]
+ },
+ {
+  "question": "document has been modified after you have opened it",
+  "expected": [
+   "getting-started/common-messages"
+  ]
  }
 ]

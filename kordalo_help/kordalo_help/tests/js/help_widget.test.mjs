@@ -77,6 +77,7 @@ function boot({
   delays = {},
   user = "cashier@example.com",
   stored = null,
+  suggestions = undefined,
 } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url,
@@ -100,7 +101,7 @@ function boot({
     }
     if (method === "feedback" && feedback_fails) return FAILURES.red;
     const replies = {
-      status: { enabled, daily_limit: 50, remaining: 49 },
+      status: { enabled, daily_limit: 50, remaining: 49, suggestions },
       ask: ask_reply || {
         answer,
         answer_html: `<p>${answer}</p>`,
@@ -302,6 +303,26 @@ describe("Help tab", () => {
     }
   });
 
+  it("offers questions to start with, and asks the one that is clicked", async () => {
+    t.window.close();
+    t = boot({ suggestions: ["Who owes me <b>most</b>?", "How do I sell?"] });
+    t.widget.toggle(true);
+    await until(() => t.widget.status);
+    await tick();
+    const buttons = () => [...t.panel().querySelectorAll(".kh-suggestion")];
+    assert.deepEqual(
+      buttons().map((b) => b.textContent),
+      ["Who owes me <b>most</b>?", "How do I sell?"]
+    );
+    buttons()[1].click();
+    assert.deepEqual(
+      t.asked().map((a) => a.question),
+      ["How do I sell?"]
+    );
+    assert.equal(buttons().length, 0); // only in an empty chat
+    await until(() => !t.widget.busy);
+  });
+
   it("shows the answer while it is written, as plain text, then the full answer", async () => {
     t.window.close();
     t = boot({ delays: { ask: 150 } });
@@ -315,7 +336,13 @@ describe("Help tab", () => {
     t.emit("kordalo_help_answer", {
       id: stream_id,
       text: "",
-      looking_up: true,
+      looking_up: "guides",
+    });
+    assert.equal(bubble().textContent, "Reading the guides…");
+    t.emit("kordalo_help_answer", {
+      id: stream_id,
+      text: "",
+      looking_up: "data",
     });
     assert.equal(bubble().textContent, "Checking your data…");
     const sneaky = "Ali owes <img src=x onerror=alert(1)> Rs";

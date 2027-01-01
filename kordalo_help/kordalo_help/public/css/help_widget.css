@@ -171,6 +171,27 @@
 	font-size: var(--text-sm, 12px);
 	color: var(--text-muted);
 }
+/* Questions to start with, in the empty chat (the Help tab and the Help page). */
+.kh-suggestions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	margin-top: 12px;
+}
+.kh-suggestion {
+	max-width: 100%;
+	padding: 5px 12px;
+	border: 1px solid var(--border-color, #ddd);
+	border-radius: 14px;
+	background: var(--card-bg, #fff);
+	color: var(--text-color);
+	text-align: left;
+	cursor: pointer;
+}
+.kh-suggestion:hover {
+	background: var(--control-bg, #f3f3f3);
+}
 /* "Did this help?" under an answer. */
 .kh-feedback {
 	display: flex;

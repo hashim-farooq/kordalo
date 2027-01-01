@@ -14,7 +14,7 @@ keywords: [help, ask, assistant, balance, udhaar, stock, sale, numbers, madad, s
 2. Type your question in English or Roman Urdu, for example "customer ko udhaar pe maal kaise dun" or "how do I add a discount here?".
 3. Press **Enter** or click **Ask**.
 
-The assistant knows which screen you are on, and whether the document there is new, a draft, submitted or cancelled, so "here" and "this" work. It answers with steps for your own role: if something needs a role you don't have, it says so and tells you who can do it. Each answer names the guide it came from; click the name to read the whole guide.
+The assistant knows which screen you are on, and whether the document there is new, a draft, submitted or cancelled, so "here" and "this" work. It answers for your own job: a cashier gets the till steps, an accountant the entries behind them, an owner what it means for the business. If something needs a role you don't have, it says so and tells you who can do it. You can also ask for someone else, for example "what should my cashier do in the evening?". Each answer names the guide it came from; click the name to read the whole guide.
 
 ## When Kordalo shows an error
 
@@ -27,10 +27,18 @@ If a red or orange message appears (for example "Missing Fields" or "Not enough 
 ## What it can help with
 
 - How to do something in Kordalo or Trader Desk, step by step.
-- What a business or bookkeeping word means (for example "debit note" or "gross profit").
-- Your own numbers, if your role lets you see them: what a customer owes or a supplier is owed ("Ali ka kitna udhaar hai?"), how much of an item is in stock ("kitna kaju bacha hai?"), and sales between two dates ("aaj ki sale kitni hui?"). Balances and sales need an accounts role (the owner and accountants have it); stock needs a sales, stock or purchase role, so cashiers can ask about stock.
+- What a business or bookkeeping word means (for example "debit note" or "gross profit"), and general questions about running the business. It says when something is general advice.
+- Why you can't do something ("why can't I cancel this invoice?"): it checks your roles.
+- Your own business, if your role lets you see it:
+  - who owes you and whom you owe ("Ali ka kitna udhaar hai?", "who owes me the most?");
+  - sales, purchases, profit, expenses and best-selling items between two dates ("aaj ki sale kitni hui?", "is mahine ka profit?");
+  - what is in cash and bank;
+  - stock, what is running low, and the Stock Register ("kitna kaju bacha hai?");
+  - one document or a list ("why is this invoice still unpaid?", "which bills are overdue?").
 
-To answer about your numbers, the assistant looks them up as you, so it only sees what you can see, and those numbers (with the customer, supplier or item name) are sent to Anthropic, the AI provider that writes the answers. They are never sent to any other provider. Your Kordalo provider can switch this off for your Kordalo.
+Money questions need an accounts role (the owner and accountants have it). Stock needs a sales, stock or purchase role, so cashiers can ask about stock.
+
+To answer about your business, the assistant looks things up as you, so it only sees what you can see. What it looked up (names, amounts, quantities and document details) is sent to Anthropic, the AI provider that writes the answers. It is never sent to any other provider. It only reads: it can't change anything. Your Kordalo provider can switch these lookups off for your Kordalo.
 
 It does not give tax, legal or investment advice; ask your accountant. Each person can ask a set number of questions a day; the number left is shown under the box.
 

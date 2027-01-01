@@ -6,7 +6,7 @@ from typing import Any
 import frappe
 from frappe import _
 
-from kordalo_help import assistant, config
+from kordalo_help import assistant, config, suggestions
 from kordalo_help.guides import find_visible_guide, get_index, visible_guides
 from kordalo_help.render import answer_to_safe_html, render_guide
 from kordalo_help.search import search_sections, snippet
@@ -83,8 +83,13 @@ def get_guide(path: str | None = None) -> dict[str, Any]:
 def status() -> dict[str, Any]:
 	"""Whether the assistant is available, and how many questions the user has left today."""
 	_require_login()
+	enabled = assistant.is_enabled()
 	return {
-		"enabled": assistant.is_enabled(),
+		"enabled": enabled,
+		# A few questions to start with that fit this person's job.
+		"suggestions": [_(question) for question in suggestions.for_user(frappe.session.user)]
+		if enabled
+		else [],
 		"daily_limit": config.daily_limit(),
 		"remaining": assistant.remaining_today(),
 		# The owner (System Manager) sees what people asked, on the Help page.

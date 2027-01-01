@@ -60,7 +60,7 @@ class KordaloHelp {
 		const pending = this.messages.find((m) => m.role === "pending");
 		if (!pending || !data || !pending.stream_id || data.id !== pending.stream_id) return;
 		pending.text = typeof data.text === "string" ? data.text : "";
-		pending.looking_up = !!data.looking_up;
+		pending.looking_up = data.looking_up || ""; // "data" or "guides"
 		const $log = this.$body.find(".kh-chat-log");
 		const $pending = $log.find(".kh-pending");
 		if (!$pending.length) return;
@@ -324,8 +324,12 @@ class KordaloHelp {
 			this.messages = [];
 			this.render_chat();
 		});
-		// "Did this help?" under each answer (same as the Help tab).
 		const $log = this.$body.find(".kh-chat-log");
+		$log.on("click", ".kh-suggestion", (e) => {
+			this.question_control.$input.val($(e.currentTarget).text());
+			this.ask();
+		});
+		// "Did this help?" under each answer (same as the Help tab).
 		$log.on("click", ".kh-feedback-up", (e) => this.send_feedback(e, true));
 		$log.on("click", ".kh-feedback-down", (e) => {
 			const message = this.message_for(e);
@@ -423,14 +427,29 @@ class KordaloHelp {
 		if (!this.messages.length) {
 			$log.html(
 				`<div class="kh-muted">${__(
-					"Ask how to do something in Kordalo. Answers come from the guides and, for your own numbers (balances, stock, sales your role can see), from your data; to write the answer, those numbers go to Anthropic, the AI provider. Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
-				)}</div>`
+					"Ask how to do something in Kordalo, or about your business. Answers come from the guides and your own data. I can look up sales, purchases, profit, cash, balances, stock and documents your role can see (to write the answer, what I looked up goes to Anthropic, the AI provider). Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
+				)}</div>${this.render_suggestions()}`
 			);
 		} else {
 			$log.html(this.messages.map((m, i) => this.render_message(m, i)).join(""));
 			$log.scrollTop($log.get(0).scrollHeight);
 		}
 		this.$body.find(".kh-chat-foot").text(__("{0} questions left today", [this.status.remaining || 0]));
+	}
+
+	// A few questions that fit the person's job (kordalo_help.suggestions); clicking one asks it.
+	render_suggestions() {
+		const questions = this.status.suggestions || [];
+		if (!questions.length) return "";
+		return `<div class="kh-suggestions">${questions
+			.map((q) => `<button class="kh-suggestion" type="button">${this.esc(q)}</button>`)
+			.join("")}</div>`;
+	}
+
+	// What the bubble says before the answer starts.
+	waiting_text(looking_up) {
+		if (looking_up === "guides") return __("Reading the guides…");
+		return looking_up ? __("Checking your data…") : __("Thinking…");
 	}
 
 	render_message(message, i) {
@@ -447,9 +466,9 @@ class KordaloHelp {
 					message.text
 				)}</div>`;
 			}
-			return `<div class="kh-msg kh-msg-assistant kh-muted kh-pending">${
-				message.looking_up ? __("Checking your data…") : __("Thinking…")
-			}</div>`;
+			return `<div class="kh-msg kh-msg-assistant kh-muted kh-pending">${this.waiting_text(
+				message.looking_up
+			)}</div>`;
 		}
 		const sources = (message.sources || []).length
 			? `<div class="kh-sources"><span class="kh-muted">${__(
