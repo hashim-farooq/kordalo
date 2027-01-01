@@ -40,6 +40,8 @@ BY_JOB = (
 		["How do I move stock to another warehouse?", "How do I write off damaged goods?"],
 	),
 )
+# The admin's questions about the business are about money, which System Manager alone can't see.
+ACCOUNTS_ROLES = {"Accounts Manager", "Accounts User"}
 ANYONE = ["What can I do in Kordalo?", "How do I find something quickly?"]
 
 
@@ -50,5 +52,7 @@ def for_user(user: str) -> list[str]:
 	)
 	for wanted, business, guides in BY_JOB:
 		if roles & wanted:
+			if wanted == {ADMIN_ROLE} and not roles & ACCOUNTS_ROLES:
+				business = []
 			return [*(business if can_look_up else []), *guides][:MAX_SUGGESTIONS]
 	return list(ANYONE)

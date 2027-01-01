@@ -15,6 +15,13 @@ keywords: [foreign currency, dollar, usd, aed, multi currency, exchange rate, do
 
 Your books are always in the company's own currency. An invoice can be in another currency: Kordalo stores the exchange rate on it and records both amounts.
 
+## Before the first one: allow it
+
+At first Kordalo refuses an invoice in another currency: "Party Account ... currency (...) and document currency (...) should be same". Choose one way, with your accountant:
+
+- **The customer or supplier keeps one account in your own currency** (simplest): type `Accounts Settings` in the search bar, open the **Invoice and Billing** tab, tick **Allow multi-currency invoices against single party account** and save. Needs the **Accounts Manager** role.
+- **They have an account in their currency**: for someone you always deal with in dollars, for example. See *A customer or supplier you always deal with in that currency* below.
+
 ## An invoice in another currency
 
 1. Start the Sales Invoice or Purchase Invoice as usual.
@@ -34,9 +41,15 @@ When the rate on the payment is not the rate on the invoice, the difference is a
 
 ## A customer or supplier you always deal with in that currency
 
-Set their **Billing Currency** before their first invoice, and ask your accountant to add a receivable or payable account in that currency. Once they have entries in one currency, it can't simply be changed.
+Do this before their first invoice. Once they have entries in one currency, it can't simply be changed.
+
+1. In the **Chart of Accounts**, add an account under your receivables (for a supplier: payables). Choose **Receivable** or **Payable** as its **Account Type** and the foreign **Currency**.
+2. Open the customer or supplier and choose the **Billing Currency**.
+3. On the **Accounting** tab, add a row with your **Company** and that account (on a customer under **Default Accounts**, on a supplier under **Per-Company Accounts**).
+4. Click **Save**.
 
 ## Common problems
 
+- **"Party Account ... currency (...) and document currency (...) should be same"**: invoices in another currency are not allowed yet, or this customer's account is in another one. See *Before the first one: allow it* above.
 - **The exchange rate is missing:** Kordalo found no rate for that day. Type it on the invoice, or add a **Currency Exchange** record.
 - **"Accounting Entry for ... can only be made in currency: ..."**: the account or party is kept in another currency. Use that currency, or ask your accountant for the right account.

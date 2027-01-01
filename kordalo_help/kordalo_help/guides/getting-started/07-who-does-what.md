@@ -39,7 +39,7 @@ You make quotations, orders and bills, and know what each customer owes.
 3. Goods leave: **Delivery Note**, or a **Sales Invoice** with **Update Stock** ticked.
 4. Bill: **Sales Invoice**.
 
-Usual role: **Sales User**. Making a Sales Invoice needs **Accounts User**.
+Usual role: **Sales User**. Making a **Sales Invoice** or taking a payment also needs **Accounts User**; without it, the accountant makes the bill.
 
 ## Cashier at the till
 
@@ -47,13 +47,13 @@ Usual role: **Sales User**. Making a Sales Invoice needs **Accounts User**.
 2. All day: sell at the Point of Sale (see *Selling at the Till*).
 3. Evening: count the cash and close the till (see *Closing the Till*).
 
-Usual roles: **Sales User** and **Stock User**. Cashiers don't see profit, the accounts or Trader Desk.
+Usual roles: **Sales User** and **Stock User**. Cashiers can't open the accounts, the Profit and Loss report or Trader Desk. These roles can still see what an item costs, for example on a quotation (see *Limiting What Each Person Can See or Do*).
 
 ## Storekeeper
 
 You make sure the stock in Kordalo is what is really on the shelf.
 
-- **Goods arrive:** **Purchase Receipt** (or the buyer's **Purchase Invoice** with **Update Stock** ticked).
+- **Goods arrive:** **Purchase Receipt** (or a **Purchase Invoice** with **Update Stock** ticked, made by someone with an accounts role).
 - **Goods leave:** **Delivery Note**.
 - **Goods move, break or are used:** **Stock Entry**.
 - **Counting:** **Stock Reconciliation** puts the counted quantity in.
@@ -65,9 +65,9 @@ Usual role: **Stock User**; **Stock Manager** for stock counts.
 1. Needed goods: **Material Request**, or look at what is running low.
 2. Order from the supplier: **Purchase Order**.
 3. Goods arrive: **Purchase Receipt**.
-4. Bill arrives: **Purchase Invoice**.
+4. Bill arrives: **Purchase Invoice**. The accountant enters it, or you do if you also have **Accounts User**.
 
-Usual role: **Purchase User**; **Purchase Master Manager** to add suppliers.
+Usual role: **Purchase User**, which can look at purchase invoices but not make them; **Purchase Master Manager** to add suppliers.
 
 ## Administrator
 

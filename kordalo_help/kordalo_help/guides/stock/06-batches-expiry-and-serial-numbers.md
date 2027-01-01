@@ -18,7 +18,18 @@ keywords: [batch, expiry, expiry date, expire, lot, lot number, serial number, s
 
 Turn on only what you need: every purchase and sale of that item will then ask for it.
 
+## Switching it on for your Kordalo (once)
+
+Batches and serial numbers are off at first. Until you do this, saving an item with them says "... is disabled in Stock Settings".
+
+1. Type `Stock Settings` in the search bar and open the **Serial & Batch Item** tab.
+2. Tick **Activate Serial / Batch No for Item** and click **Save**.
+
+This needs the **Stock Manager** role.
+
 ## Turning it on for an item
+
+This needs the **Item Manager** role.
 
 1. Open the item and go to the **Inventory** tab → **Serial Nos / Batches**.
 2. For batches tick **Has Batch No**. Tick **Automatically Create New Batch** if Kordalo should number them, and **Has Expiry Date** if they expire. **Shelf Life In Days** fills the expiry date for you.

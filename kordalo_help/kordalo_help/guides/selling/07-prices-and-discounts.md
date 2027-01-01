@@ -3,7 +3,7 @@ title: Price Lists, Discounts and Offers
 summary: How to keep different prices for different customers, give quantity discounts or free items automatically, and limit how much discount staff can give.
 app: kordalo
 on_request: true
-roles_any: [Sales Master Manager, Purchase Master Manager, Sales Manager, Accounts Manager]
+roles_any: [Sales Master Manager, Purchase Master Manager, Sales Manager, Purchase Manager, Accounts Manager, Item Manager]
 keywords: [price list, wholesale price, retail price, thok, parchoon, rate list, item price, special price, pricing rule, discount, offer, promotion, buy one get one, free item, quantity discount, max discount, price change]
 ---
 
@@ -23,6 +23,8 @@ When you add an item to a sale, Kordalo looks for an **Item Price** in the sale'
 4. For each wholesale customer, open the customer and set **Price List** in the **Defaults** section.
 
 Their sales then use the wholesale prices. At the till, the POS Profile's **Price List** is used.
+
+Making price lists and prices needs the **Sales Master Manager** or **Purchase Master Manager** role.
 
 ## A special price for one customer
 
@@ -44,10 +46,12 @@ To change a price from a certain day, add a new Item Price with that **Valid Fro
 6. Fill the discount (**Discount Percentage**, **Discount Amount** or **Rate**) or the **Free Item** and **Qty**.
 7. Set **Valid From** and **Valid Up To**, then click **Save**.
 
+Making pricing rules needs the **Sales Manager**, **Purchase Manager**, **Accounts Manager** or **System Manager** role.
+
 If two rules fit the same sale, Kordalo needs a **Priority** on them to know which one wins.
 
 ## Limiting discounts
 
-Open the item → **Sales** tab → **Max Discount (%)**. A sale with a bigger discount on that item can't be saved.
+Open the item → **Sales** tab → **Max Discount (%)**. A sale with a bigger discount on that item can't be saved. Changing an item needs the **Item Manager** role.
 
 To stop staff selling below cost, turn on **Validate selling price for Item against purchase or valuation rate** in the Selling settings (type `Selling Settings` in the search bar).

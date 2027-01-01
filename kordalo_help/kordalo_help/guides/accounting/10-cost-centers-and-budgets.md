@@ -41,4 +41,6 @@ Open **Accounts** → **Reports** → **Profit and Loss** and choose the **Cost 
 4. Tick where it applies, for example **Applicable on booking actual expenses**, and choose what happens when it is exceeded: **Stop**, **Warn** or **Ignore**.
 5. Click **Save**, then **Submit**.
 
+Making a budget needs the **Accounts Manager** role.
+
 To compare budget with real spending, open **Budgeting** → **Budget Variance**.

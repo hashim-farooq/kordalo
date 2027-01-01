@@ -3,7 +3,7 @@ title: Credit Limits, Payment Terms and Chasing Late Payments
 summary: How to limit how much a customer may owe, set when bills are due, and see and chase overdue customers.
 app: kordalo
 on_request: true
-roles_any: [Accounts User, Accounts Manager, Sales Master Manager]
+roles_any: [Accounts User, Accounts Manager, Sales User, Sales Master Manager]
 keywords: [credit limit, udhaar limit, udhaar band, credit band, payment terms, due date, 30 days, overdue, late payment, recovery, wasooli, reminder, dunning, ageing, installments, qist, block customer, freeze customer]
 ---
 
@@ -17,6 +17,8 @@ keywords: [credit limit, udhaar limit, udhaar band, credit band, payment terms, 
 2. In **Credit & Overdue Limits**, add a row: choose the **Company** and type the **Credit Limit**.
 3. Click **Save**.
 
+Changing a customer needs the **Sales User** or **Sales Master Manager** role; an accounts role alone only lets you look.
+
 A sale that takes them over the limit is stopped with "Credit limit has been crossed for customer ...". To allow it, take a payment first or raise the limit. People with the role in **Role allowed to bypass credit limit** (Accounts Settings → **Credit Limits** tab) can go over it.
 
 To stop all dealings with a customer, tick **Disabled** on the customer's **Settings** tab.
@@ -28,6 +30,8 @@ To stop all dealings with a customer, tick **Disabled** on the customer's **Sett
 3. Add a row for each part: its share in percent and its credit days. Two rows of 50% make two instalments.
 4. Click **Save**.
 5. Choose it in **Payment Terms Template** on the customer, so new invoices use it.
+
+Making the template needs the **Accounts User** or **Accounts Manager** role; choosing it on the customer needs **Sales User** or **Sales Master Manager**.
 
 On one invoice you can simply change the **Payment Due Date**.
 

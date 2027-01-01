@@ -573,21 +573,20 @@ def cited_sources(answer: str, guides: list) -> list[dict[str, str]]:
 	)
 	if not match:
 		return []
-	by_title = {g.title.lower(): g for g in guides}
-	sources = []
-	for title in re.split(r"[;,]", match.group(1)):
-		guide = by_title.get(title.strip(" *_.").lower())
-		if guide and all(s["path"] != guide.path for s in sources):
-			sources.append(
-				{
-					"path": guide.path,
-					"title": guide.title,
-					"heading": "",
-					"anchor": "",
-					"area": guide.area_label,
-				}
-			)
-	return sources
+	# Titles can contain commas, so look for the titles themselves, longest first, between separators.
+	line = match.group(1)
+	found = []
+	for guide in sorted(guides, key=lambda g: -len(g.title)):
+		title = re.search(
+			rf"(?:^|[;,])[\s*_\"]*{re.escape(guide.title)}[\s*_.\"]*(?=[;,]|$)", line, re.IGNORECASE
+		)
+		if title:
+			found.append((title.start(), guide))
+			line = line[: title.start()] + " " * len(title.group()) + line[title.end() :]
+	return [
+		{"path": guide.path, "title": guide.title, "heading": "", "anchor": "", "area": guide.area_label}
+		for _start, guide in sorted(found, key=lambda pair: pair[0])
+	]
 
 
 # ---------------------------------------------------------------- question handling

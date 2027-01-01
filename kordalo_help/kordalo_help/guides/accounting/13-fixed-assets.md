@@ -24,10 +24,12 @@ Something you use for years (a machine, a vehicle, a freezer) is an asset. Its c
 ## Recording an asset
 
 1. Buy it with a **Purchase Invoice** or **Purchase Receipt** using that item.
-2. Type `New Asset` in the search bar. Choose the **Item Code**, type the **Asset Name**, choose the **Location** and link the purchase.
+2. Type `New Asset` in the search bar. Choose the **Item Code**, type the **Asset Name**, choose the **Location**, fill **Available for Use Date** (the day you start using it; depreciation starts from there) and link the purchase.
 3. For something you already owned, choose **Existing Asset** in **Asset Type** and fill the purchase date and amount.
 4. Tick **Calculate Depreciation** and, in the **Depreciation** tab, set the method, **Total Number of Depreciations** and **Frequency of Depreciation (Months)**.
 5. Click **Save**, then **Submit**.
+
+Recording an asset needs the **Accounts User** role; making its item needs **Item Manager**.
 
 Kordalo then books the depreciation by itself on each date.
 

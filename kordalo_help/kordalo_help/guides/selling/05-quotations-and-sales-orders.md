@@ -44,6 +44,8 @@ Open the submitted **Sales Order** and use **Create**:
 - **Create** → **Sales Invoice** to bill.
 - **Create** → **Payment** to record an advance.
 
+The invoice and the payment need the **Accounts User** or **Accounts Manager** role. With only **Sales User**, ask your accountant to make them.
+
 For a part delivery or part bill, lower the quantities on the new document before submitting. The order's status shows what is left: **To Deliver and Bill**, **To Deliver**, **To Bill** or **Completed**.
 
 ## Changing, holding or closing an order

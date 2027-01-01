@@ -33,6 +33,8 @@ To print it without prices, tick **Print Without Amount** before printing.
 2. Click **Create** → **Sales Invoice**.
 3. Check it, **Save** and **Submit**.
 
+This needs the **Accounts User** or **Accounts Manager** role. Without it, tell your accountant the delivery note's number.
+
 Leave **Update Stock** off on that invoice: the stock already went out. To find everything delivered but not billed, type `Delivered Items To Be Billed` in the search bar.
 
 ## When goods come back

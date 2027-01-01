@@ -36,6 +36,7 @@ keywords: [error, message, warning, galti, masla, kaam nahi kar raha, not saving
 - **"Allocated Amount cannot be greater than outstanding amount"**: you are putting more against an invoice than is still unpaid. Lower the amount; the rest can stay as an advance.
 - **"Account ... is frozen"**: that account is locked. An Accounts Manager can open it again.
 - **"Cannot overbill for the following Items"**: the bill is for more than was ordered or received. Correct the quantity or rate.
+- **"Party Account ... currency ... and document currency ... should be same"**: the bill is in another currency than the customer's or supplier's account. See *Buying and Selling in Foreign Currency*.
 - **"Exchange Rate Not Found"**: type the exchange rate on the document, or add it under **Currency Exchange**.
 
 ## Permission messages
@@ -47,7 +48,7 @@ keywords: [error, message, warning, galti, masla, kaam nahi kar raha, not saving
 
 - **"... has been modified after you have opened it. Please refresh to get the latest document."**: someone else, or you in another tab, saved it in the meantime. Reload the page and make your change again.
 - **"Not allowed to change ... after submission"**: a submitted document can't be edited. Cancel it, click **Amend** and correct the copy.
-- **"Cannot delete or cancel because ... is linked with ..."**: another document was made from this one, for example a payment for the invoice. Cancel that one first.
+- **"Cannot delete or cancel because ... is linked with ..."**: another document was made from this one, for example a return of the invoice. Cancel that one first. A payment doesn't have to be cancelled: when you cancel the invoice it stays as an advance (see *Fixing Mistakes (Edit, Cancel, Amend, Delete)*).
 - **"Session Expired"**: you were logged out after a long time. Log in again; what you had not saved is gone.
 
 ## The page does not load or looks odd

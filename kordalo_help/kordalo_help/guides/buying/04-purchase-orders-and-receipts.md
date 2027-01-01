@@ -48,6 +48,8 @@ Receiving more than you ordered is refused, unless an allowance is set in **Over
 2. Check the rates against the supplier's bill and type their bill number.
 3. **Save** and **Submit**. Leave **Update Stock** off, because the goods are already in.
 
+This needs the **Accounts User** or **Accounts Manager** role. A **Purchase User** can look at purchase invoices but not make them: give the bill to your accountant.
+
 To find goods received but not billed yet, type `Received Items To Be Billed` in the search bar.
 
 ## Comparing supplier prices

@@ -13,7 +13,7 @@ keywords: [permission, permissions, user permission, role permission, restrict, 
 
 ## Two different controls
 
-- **Roles** decide which kinds of records a person can open, make, submit or cancel. Example: without an accounts role nobody sees balances or profit.
+- **Roles** decide which kinds of records a person can open, make, submit or cancel. Example: without an accounts role nobody sees balances or the Profit and Loss report.
 - **User permissions** decide which of those records. Example: only Company A, or only the Lahore warehouse.
 
 Start with roles: give the fewest that let the person do the job (see *Adding Users and Roles*).
@@ -30,7 +30,27 @@ To allow two warehouses, add a second user permission. The person may have to re
 
 ## Staff should not see profit or cost
 
-Don't give them **Accounts User**, **Accounts Manager** or an auditor's role. A person with only **Sales User** and **Stock User** sees no accounts and no profit. They may still see what stock is worth in stock reports, because those show the cost of goods.
+Don't give them **Accounts User**, **Accounts Manager** or **Auditor**. A person with only **Sales User** or **Stock User** can't open the accounts or the Profit and Loss report.
+
+That does not hide what each item costs. They can still see:
+
+- **Valuation Rate** (the cost) and **Gross Profit** when they open an item row of a **Quotation** or **Sales Order**.
+- **Valuation Rate** and **Last Purchase Rate** on the **Item**, and **Incoming Rate** on an item row of a **Delivery Note**.
+- With **Stock User**: what stock is worth, in reports such as **Stock Balance**.
+
+Someone who only sells at the till doesn't need to open any of these, but can if they look for them.
+
+## Hiding cost and profit on the forms
+
+A **System Manager** can hide these fields. It hides them from everybody, the owner too:
+
+1. Type `Customize Form` in the search bar.
+2. In **Enter Form Type** choose `Quotation Item`.
+3. In the **Fields** table open the row **Valuation Rate**, tick **Hidden**, and do the same for **Gross Profit**.
+4. Click **Update**.
+5. Repeat for `Sales Order Item` (the same two), `Item` (**Valuation Rate** and **Last Purchase Rate**) and `Delivery Note Item` (**Incoming Rate**).
+
+This only takes them off the form. Stock reports still show the cost, and somebody who knows Kordalo well can still find it. If the cost must stay secret, don't give that person **Sales User** or **Stock User**.
 
 ## Changing what a role may do
 

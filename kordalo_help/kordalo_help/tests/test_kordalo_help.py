@@ -1115,6 +1115,30 @@ class TestKordaloHelp(IntegrationTestCase):
 			told = post.call_args.kwargs["json"]["messages"][-1]["content"]
 			self.assertNotIn("is the administrator", told)
 
+	def test_every_guide_can_be_cited(self):
+		everything = guides.get_index().guides
+		for guide in everything:
+			for line in (guide.title, f"your data; {guide.title}", f"**{guide.title}**."):
+				cited = assistant.cited_sources(f"Do this.\n\nSource: {line}", everything)
+				self.assertEqual([source["path"] for source in cited], [guide.path], line)
+
+	def test_several_sources_keep_their_order(self):
+		def guide(title):
+			return frappe._dict(path=title, title=title, area_label="")
+
+		known = [guide("Lists"), guide("Lists, Filters and Exports"), guide("Sales Invoice")]
+
+		def cited(line):
+			return [s["title"] for s in assistant.cited_sources(f"Yes.\n\nSource: {line}", known)]
+
+		self.assertEqual(
+			cited("Sales Invoice; Lists, Filters and Exports"),
+			["Sales Invoice", "Lists, Filters and Exports"],
+		)
+		self.assertEqual(cited("Lists, Sales Invoice"), ["Lists", "Sales Invoice"])
+		self.assertEqual(cited("lists, filters and exports"), ["Lists, Filters and Exports"])
+		self.assertEqual(cited("My Sales Invoice; Listsing; none"), [])
+
 	def test_starter_questions_fit_the_job(self):
 		self.assertEqual(api.status()["suggestions"], [])  # the assistant is off
 		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
@@ -1123,7 +1147,10 @@ class TestKordaloHelp(IntegrationTestCase):
 			with patch.object(suggestions, "asker_roles", return_value=list(roles)):
 				return api.status()["suggestions"]
 
-		self.assertIn("Who owes me the most?", shown("System Manager", "Sales User"))
+		self.assertIn("Who owes me the most?", shown("System Manager", "Accounts User"))
+		# Without an accounts role the answer would only be "your role can't see that".
+		self.assertNotIn("Who owes me the most?", shown("System Manager", "Sales User"))
+		self.assertIn("How do I add a user for my cashier?", shown("System Manager"))
 		self.assertIn("Which customer bills are overdue?", shown("Accounts User", "Stock User"))
 		self.assertIn("How do I close the till?", shown("Sales User", "Stock User"))
 		self.assertEqual(shown(), suggestions.ANYONE)
@@ -1131,8 +1158,8 @@ class TestKordaloHelp(IntegrationTestCase):
 			self.assertLessEqual(len(shown(*job[0])), suggestions.MAX_SUGGESTIONS)
 		# Questions about their numbers are only offered while those can be looked up.
 		frappe.conf.help_ai_lookups = 0
-		self.assertNotIn("Who owes me the most?", shown("System Manager"))
-		self.assertTrue(shown("System Manager"))
+		self.assertNotIn("Who owes me the most?", shown("System Manager", "Accounts User"))
+		self.assertTrue(shown("System Manager", "Accounts User"))
 
 	def test_answers_have_no_pictures_and_only_links_within_kordalo(self):
 		# An answer can quote a name another person typed: it must not make the browser call out.

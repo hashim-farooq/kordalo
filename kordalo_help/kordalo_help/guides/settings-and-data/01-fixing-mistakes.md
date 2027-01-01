@@ -1,6 +1,6 @@
 ---
 title: Fixing Mistakes (Edit, Cancel, Amend, Delete)
-summary: How to correct a wrong invoice, payment or stock entry, what to cancel first, when to use a return instead, and how to get back something deleted.
+summary: How to correct a wrong invoice, payment or stock entry, what happens to its payment, when to use a return instead, and how to get back something deleted.
 app: kordalo
 on_request: true
 keywords: [mistake, wrong entry, galat entry, correct, edit invoice, cancel, amend, delete, undo, wrong amount, wrong customer, wrong date, duplicate entry, restore, deleted by mistake, who changed this, history, rename, merge]
@@ -29,9 +29,15 @@ The cancelled one stays in the list for the record, but no longer counts in stoc
 
 ## When it says other documents are linked
 
-If a payment, delivery or bill was made from the document, a **Cancel All Documents** window lists them. **Cancel All** cancels them together. Read the list first: you then have to enter again what was right, for example the payment.
+If another document was made from it, for example a return of the invoice or an invoice of the order, a **Cancel All Documents** window lists them. **Cancel All** cancels them together. Read the list first: you then have to enter again what was right.
 
-To do it by hand, cancel in the opposite order of making: first the payment, then the invoice, then the delivery, then the order.
+To do it by hand, cancel in the opposite order of making: first the return, then the invoice, then the delivery, then the order.
+
+## When the invoice was already paid
+
+Don't cancel the payment first. Cancelling an invoice leaves its payment alone: the money stays on the customer's or supplier's account as an advance. Use it on the corrected invoice before you submit: **Payments** tab → **Advance Payments** → **Get Advances Received** (on a Purchase Invoice: **Get Advances Paid**).
+
+Cancel the **Payment Entry** only when the payment itself is wrong, for example the wrong amount.
 
 ## Who can cancel
 

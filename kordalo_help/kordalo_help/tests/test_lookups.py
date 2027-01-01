@@ -314,15 +314,68 @@ class TestLookups(IntegrationTestCase):
 			self.raw("Sales Invoice Item", parent=invoice, parenttype="Sales Invoice", parentfield="items",
 				item_code=item, item_name=item, stock_uom="Kg", stock_qty=qty, base_net_amount=amount)  # fmt: skip
 
-		sold("_KH Kaju", 2, 500)
-		sold("_KH Kaju", -1, -250)  # a return
-		sold("_KH Pista", 1, 900)
-		sold("_KH Badam", 9, 9000, docstatus=0)  # a draft
+		kaju, pista, badam = self.item(), self.item(), self.item()
+		sold(kaju, 2, 500)
+		sold(kaju, -1, -250)  # a return
+		sold(pista, 1, 900)
+		sold(badam, 9, 9000, docstatus=0)  # a draft
 		row = self.here(lookups.run("top_items", {"from_date": DAY, "to_date": DAY}))
 		self.assertEqual(
 			[(line["item"], line["qty"], line["amount"]) for line in row["items"]],
-			[("_KH Pista", 1, 900), ("_KH Kaju", 1, 250)],
+			[(pista, 1, 900), (kaju, 1, 250)],
 		)
+		# Someone limited to one item doesn't see what the others sold.
+		person = self.user(CASHIER, ["Accounts User"])
+		self.record("User Permission", user=person, allow="Item", for_value=kaju)
+		frappe.set_user(person)
+		row = self.here(lookups.run("top_items", {"from_date": DAY, "to_date": DAY}))
+		self.assertEqual([line["item"] for line in row["items"]], [kaju])
+
+	def test_a_return_of_something_invoiced_is_not_taken_off_twice(self):
+		def moved(doctype: str, net: float, **extra) -> str:
+			return self.raw(doctype, company=self.company, posting_date=DAY, docstatus=1, base_net_total=net,
+				base_grand_total=net, **extra)  # fmt: skip
+
+		for doctype in ("Delivery Note", "Purchase Receipt"):
+			billed = moved(doctype, 100, per_billed=100)
+			moved(doctype, -40, per_billed=0, is_return=1, return_against=billed)  # its credit note has it
+			unbilled = moved(doctype, 70, per_billed=0)
+			moved(doctype, -20, per_billed=0, is_return=1, return_against=unbilled)
+			moved(doctype, -5, per_billed=0, is_return=1)  # not tied to a delivery
+		days = {"from_date": DAY, "to_date": DAY}
+		self.assertEqual(self.here(lookups.run("sales_summary", days))["net_sales"], 45)
+		bought = self.here(lookups.run("purchase_summary", days))
+		self.assertEqual(bought["goods_received_without_an_invoice"], 45)
+
+	def test_overdue_counts_each_instalment(self):
+		customer = self.customer(f"_KH Qist {frappe.generate_hash(length=6)}")
+
+		def bill(unpaid: float, parts: list[tuple[str, float]], rate: float = 1, **extra) -> str:
+			name = self.raw("Sales Invoice", company=self.company, customer=customer.name, posting_date=DAY,
+				docstatus=1, outstanding_amount=unpaid, due_date=parts[-1][0], conversion_rate=rate,
+				**extra)  # fmt: skip
+			for due, amount in parts:
+				self.raw("Payment Schedule", parent=name, parenttype="Sales Invoice",
+					parentfield="payment_schedule", due_date=due, payment_amount=amount,
+					base_payment_amount=amount * rate)  # fmt: skip
+			return name
+
+		part_late = bill(80, [(DAY, 50), ("2099-01-01", 50)])  # 20 of the first 50 is paid
+		bill(50, [(DAY, 50), ("2099-01-01", 50)])  # the first part is paid
+		bill(30, [("2099-01-01", 30)])
+		all_late = bill(10, [("2001-01-01", 5), (DAY, 5)])
+		# billed in another currency, owed in the company's
+		foreign = bill(200, [(DAY, 1), ("2099-01-01", 1)], rate=100, currency="USD", party_account_currency="INR")  # fmt: skip
+		self.gl("Customer", customer.name, debit=90_000_000)
+		found = lookups.run("list_documents", {"kind": "Sales Invoice", "show": "overdue", "party": customer.name})  # fmt: skip
+		self.assertEqual(
+			{document["number"]: document["overdue"] for document in found["documents"]},
+			{part_late: 30, all_late: 10, foreign: 100},
+		)
+		self.assertEqual(found["documents"][0]["number"], all_late)  # the oldest first
+		with patch.object(lookups, "_companies", return_value=[frappe._dict(name=self.company, default_currency="INR")]):  # fmt: skip
+			row = self.here(lookups.run("who_owes", {"side": "customers"}))
+		self.assertEqual(row["biggest"][0]["overdue_on_invoices"], 140)
 
 	def item(self) -> str:
 		code = f"_KH Item {frappe.generate_hash(length=8)}"
@@ -352,6 +405,54 @@ class TestLookups(IntegrationTestCase):
 		self.assertEqual(found("negative_stock")[minus]["in_stock"], -3)
 		self.assertIn(gone, found("run_out"))
 		self.assertNotIn(low, found("run_out"))
+
+	def test_stock_alerts_follow_the_reorder_job(self):
+		group = self.raw("Warehouse", warehouse_name="_KH All", company=self.company, is_group=1)
+		shop, store, closed = (
+			self.raw("Warehouse", warehouse_name=f"_KH {name}", company=self.company, parent_warehouse=group,
+				disabled=disabled)
+			for name, disabled in (("Shop", 0), ("Store", 0), ("Closed", 1))
+		)  # fmt: skip
+
+		def level(item: str, warehouse: str, at: float, qty: float = 5, **extra):
+			self.raw("Item Reorder", parent=item, parenttype="Item", parentfield="reorder_levels",
+				warehouse=warehouse, warehouse_reorder_level=at, warehouse_reorder_qty=qty, **extra)  # fmt: skip
+
+		def stock(item: str, warehouse: str, qty: float):
+			self.raw("Bin", item_code=item, warehouse=warehouse, actual_qty=qty, projected_qty=qty)
+
+		never, plenty, short, off, old, template, variant = (self.item() for _ in range(7))
+		level(never, shop, 10)  # never been there, so there is no Bin
+		level(plenty, shop, 10, warehouse_group=group)  # 2 here, 20 in the group
+		stock(plenty, shop, 2)
+		stock(plenty, store, 18)
+		level(short, shop, 10, warehouse_group=group)
+		stock(short, shop, 2)
+		stock(short, store, 3)
+		level(off, closed, 10)
+		level(old, shop, 10)
+		frappe.db.set_value("Item", old, "end_of_life", "2001-01-01")
+		level(template, shop, 7)
+		frappe.db.set_value("Item", template, "has_variants", 1)
+		frappe.db.set_value("Item", variant, "variant_of", template)
+
+		def to_reorder() -> dict:
+			with patch.object(lookups, "MAX_ROWS", 10_000):
+				return {line["item"]: line for line in lookups.run("stock_alerts", {})["to_reorder"]["first"]}
+
+		found = to_reorder()
+		self.assertEqual(found[never]["expected_stock"], 0)
+		self.assertEqual((found[short]["expected_stock"], found[short]["stock_counted_in_group"]), (5, group))
+		self.assertEqual(found[variant]["reorder_level"], 7)
+		for item in (plenty, off, old, template):
+			self.assertNotIn(item, found)
+		# Someone who sees only the shop can't be told about the group's total.
+		person = self.user(CASHIER, ["Stock User"])
+		self.record("User Permission", user=person, allow="Warehouse", for_value=shop)
+		frappe.set_user(person)
+		found = to_reorder()
+		self.assertIn(never, found)
+		self.assertNotIn(short, found)
 
 	# ------------------------------------------------------------ documents and access
 
@@ -401,6 +502,48 @@ class TestLookups(IntegrationTestCase):
 		self.assertEqual(mine["roles"], ["Sales User"])
 		self.assertIn("create", mine["can"]["Quotation"])
 		self.assertIn("Purchase Invoice", mine["cannot_open"])
+		# Everybody can open their own User (it is shared with them); that is no access to users.
+		self.assertIn("User", mine["cannot_open"])
+		frappe.set_user("Administrator")
+		self.assertIn("create", lookups.run("my_access", {})["can"]["User"])
+		# Only what they made themselves is not "can write".
+		with patch.object(
+			lookups, "get_role_permissions", return_value={"read": 1, "create": 1, "if_owner": {"write": 0}}
+		):
+			self.assertEqual(
+				lookups.run("my_access", {})["can"]["Customer"],
+				["read", "create", "write (only their own)"],
+			)
+
+	def test_the_unpaid_amount_has_its_own_currency(self):
+		bill = self.raw("Sales Invoice", company=self.company, posting_date=DAY, docstatus=1, currency="USD",
+			party_account_currency="INR", grand_total=10, outstanding_amount=2800)  # fmt: skip
+		found = lookups.run("find_document", {"number": bill})
+		self.assertEqual(
+			(found["total"], found["currency"], found["unpaid"], found["unpaid_currency"]),
+			(10, "USD", 2800, "INR"),
+		)
+
+	def test_a_role_that_sees_only_part_is_told_so(self):
+		frappe.set_user(self.user(CASHIER, ["Auditor"]))
+		days = {"from_date": DAY, "to_date": DAY}
+		with patch("kordalo_help.lookups.frappe.log_error") as log_error:
+			for name, arguments, missing in (
+				("sales_summary", days, "Delivery Note"),
+				("top_items", days, "Delivery Note"),
+				("purchase_summary", days, "Purchase Receipt"),
+				("who_owes", {"side": "customers"}, "Customer"),
+				("who_owes", {"side": "suppliers"}, "Supplier"),
+				("customer_balance", {"customer": "x"}, "Customer"),
+			):
+				error = lookups.run(name, arguments)["error"]
+				self.assertIn(missing, error, name)
+				self.assertIn("Accounts User", error, name)
+		log_error.assert_not_called()
+		# What they may see has its currency, though they can't open a Company.
+		companies = lookups._companies()
+		self.assertTrue(companies)
+		self.assertTrue(all(company.default_currency for company in companies))
 
 	def test_money_lookups_need_an_accounts_role(self):
 		frappe.local.message_log = []
@@ -486,7 +629,9 @@ class TestLookups(IntegrationTestCase):
 
 		frappe.local.message_log = []
 		with patch.object(lookups, "_party_balance", side_effect=refuses):
-			self.assertIn("failed", lookups.run("customer_balance", {"customer": "x"})["error"])
+			self.assertEqual(
+				lookups.run("customer_balance", {"customer": "x"}), {"error": lookups.NEEDS_ROLE}
+			)
 		self.assertEqual(frappe.local.message_log, [])  # the refusal doesn't pop up on their screen
 		self.assertEqual(
 			lookups.summary("customer_balance", {"customer": "  Ali   Traders "}),

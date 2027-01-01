@@ -12,7 +12,8 @@ import datetime
 from typing import Any
 
 import frappe
-from frappe.utils import flt, today
+from frappe.permissions import get_role_permissions
+from frappe.utils import flt, getdate, today
 
 MAX_MATCHES = 5
 MAX_TEXT = 140
@@ -26,6 +27,10 @@ NEEDS_ACCOUNTS = (
 NEEDS_STOCK = "This person's role can't see stock levels (they need a stock, sales or purchase role)."
 NEEDS_REGISTER = (
 	"This person can't open the Stock Register in any company they can see (or this Kordalo doesn't have it)."
+)
+NEEDS_ROLE = (
+	"This person's role doesn't let them see everything this needs. Explain that it is about their role, "
+	"not a fault; my_access shows what they can open."
 )
 SEVERAL = "Several match. Ask the person which one they mean, or look up the exact name."
 
@@ -203,6 +208,8 @@ def run(name: str, arguments: Any) -> dict:
 		return handler(*(arguments.get(key) for key in keys))
 	except Refused as refused:
 		return {"error": str(refused)}
+	except frappe.PermissionError:
+		return {"error": NEEDS_ROLE}
 	except Exception:
 		frappe.log_error(title=f"Help assistant lookup {name} failed")
 		return {"error": "The lookup failed. Tell the person you couldn't check it right now."}
@@ -247,6 +254,17 @@ def _need_accounts() -> None:
 		raise Refused(NEEDS_ACCOUNTS)
 
 
+def _need(*doctypes: str, role: str) -> None:
+	"""Refuse, naming what is missing, unless their role can read all of these: a total that silently
+	leaves out a kind of document would be wrong."""
+	missing = [d for d in doctypes if not get_role_permissions(d).get("read")]
+	if missing:
+		raise Refused(
+			f"This person's role can't see {', '.join(missing)} records, which this needs "
+			f"(a role that can: {role})."
+		)
+
+
 def _unpaid(row, company_currency: str) -> float:
 	"""outstanding_amount is in the party account's currency; the totals are in the company's."""
 	amount = flt(row.get("outstanding_amount"))
@@ -257,8 +275,13 @@ def _unpaid(row, company_currency: str) -> float:
 
 
 def _companies() -> list:
-	"""Companies the person can read (their user permissions apply)."""
-	return frappe.get_list("Company", fields=["name", "default_currency"], order_by="name asc")
+	"""Companies the person can see (their user permissions apply)."""
+	companies = frappe.get_list("Company", fields=["name", "default_currency"], order_by="name asc")
+	for company in companies:
+		# Left out for a role that may choose a company but not open it (e.g. Auditor).
+		if not company.default_currency:
+			company.default_currency = frappe.get_cached_value("Company", company.name, "default_currency")
+	return companies
 
 
 def _find(doctype: str, text: Any, title_field: str):
@@ -289,6 +312,7 @@ def _find(doctype: str, text: Any, title_field: str):
 
 def _party_balance(party_type: str, text: Any) -> dict:
 	_need_accounts()
+	_need(party_type, role="Accounts User")
 	title_field = "customer_name" if party_type == "Customer" else "supplier_name"
 	party, several = _find(party_type, text, title_field)
 	if several:
@@ -391,6 +415,31 @@ INVOICE_FIELDS = [
 ]
 
 
+def _unbilled(doctype: str, filters: dict) -> list:
+	"""Delivery notes or purchase receipts that no invoice has counted yet.
+
+	A return is never billed itself. When what it returns was billed, the invoice (and its credit note)
+	already has it, so the return is left out here.
+	"""
+	rows = frappe.get_list(
+		doctype,
+		filters={**filters, "per_billed": 0},
+		fields=["name", "base_net_total", "base_grand_total", "is_return", "return_against"],
+		limit=0,
+	)
+	originals = {row.return_against for row in rows if row.is_return and row.return_against}
+	billed = (
+		set(
+			frappe.get_all(
+				doctype, filters={"name": ["in", list(originals)], "per_billed": [">", 0]}, pluck="name"
+			)
+		)
+		if originals
+		else set()
+	)
+	return [row for row in rows if not (row.is_return and row.return_against in billed)]
+
+
 def _sales(company: str, start: datetime.date, end: datetime.date) -> dict[str, list]:
 	"""The submitted sales of these days the person can read, by doctype; no sale is in two of them."""
 	filters = {"company": company, "docstatus": 1, "posting_date": ["between", [start, end]]}
@@ -409,17 +458,13 @@ def _sales(company: str, start: datetime.date, end: datetime.date) -> dict[str, 
 		)
 	# Sales made without an invoice (Trader Desk's "Sale (no invoice)"); never billed, so not
 	# counted twice. They have nothing outstanding to add.
-	sales["Delivery Note"] = frappe.get_list(
-		"Delivery Note",
-		filters={**filters, "per_billed": 0},
-		fields=["name", "base_net_total", "base_grand_total", "is_return"],
-		limit=MAX_INVOICES + 1,
-	)
+	sales["Delivery Note"] = _unbilled("Delivery Note", filters)
 	return sales
 
 
 def sales_summary(from_date: Any = None, to_date: Any = None) -> dict:
 	_need_accounts()
+	_need("Sales Invoice", "POS Invoice", "Delivery Note", role="Accounts User")
 	start, end = _days(from_date, to_date)
 	companies = []
 	for company in _companies():
@@ -450,6 +495,7 @@ def sales_summary(from_date: Any = None, to_date: Any = None) -> dict:
 
 def purchase_summary(from_date: Any = None, to_date: Any = None) -> dict:
 	_need_accounts()
+	_need("Purchase Invoice", "Purchase Receipt", role="Accounts User")
 	start, end = _days(from_date, to_date)
 	companies = []
 	for company in _companies():
@@ -457,12 +503,7 @@ def purchase_summary(from_date: Any = None, to_date: Any = None) -> dict:
 		invoices = frappe.get_list(
 			"Purchase Invoice", filters=filters, fields=INVOICE_FIELDS, limit=MAX_INVOICES + 1
 		)
-		received = frappe.get_list(
-			"Purchase Receipt",
-			filters={**filters, "per_billed": 0},
-			fields=["name", "base_net_total", "base_grand_total", "is_return"],
-			limit=MAX_INVOICES + 1,
-		)
+		received = _unbilled("Purchase Receipt", filters)
 		if not invoices and not received:
 			continue
 		totals = {
@@ -584,12 +625,14 @@ def who_owes(side: Any = None) -> dict:
 	if side not in ("customers", "suppliers"):
 		raise Refused("Say customers or suppliers.")
 	party_type = "Customer" if side == "customers" else "Supplier"
+	_need(party_type, role="Accounts User")
 	title_field = "customer_name" if party_type == "Customer" else "supplier_name"
 	sign = 1 if party_type == "Customer" else -1
 	titles = {
 		row.name: row.get(title_field)
 		for row in frappe.get_list(party_type, fields=["name", title_field], order_by=None, limit=0)
 	}
+	show_overdue = party_type == "Customer" and bool(get_role_permissions("Sales Invoice").get("read"))
 	companies = []
 	for company in _companies():
 		ledger = _ledger(
@@ -601,7 +644,7 @@ def who_owes(side: Any = None) -> dict:
 		owed = {party: amount for party, amount in balances.items() if amount > 0}
 		if not owed:
 			continue
-		overdue = _overdue(company) if party_type == "Customer" else {}
+		overdue = _overdue(company) if show_overdue else {}
 		biggest = sorted(owed, key=lambda party: -owed[party])[:MAX_ROWS]
 		row = {
 			"company": company.name,
@@ -617,7 +660,7 @@ def who_owes(side: Any = None) -> dict:
 				for party in biggest
 			],
 		}
-		if party_type == "Customer":
+		if show_overdue:
 			row["total_overdue_on_invoices"] = flt(
 				sum(amount for party, amount in overdue.items() if party in titles), 2
 			)
@@ -631,29 +674,70 @@ def who_owes(side: Any = None) -> dict:
 	}
 
 
+def _past_due(doctype: str, rows: list) -> dict[str, float]:
+	"""Invoice -> the part of its unpaid amount that is late, in the currency of outstanding_amount.
+
+	Instalment by instalment, as Kordalo decides that an invoice is Overdue (is_overdue in
+	sales_invoice.py): `due_date` is only the last instalment's. Rows need INSTALMENT_FIELDS.
+	"""
+	day = getdate()
+	later: dict[str, Any] = {}
+	# Once the last date has passed, everything has; before it, look at the instalments still to come.
+	open_rows = [r.name for r in rows if r.due_date and getdate(r.due_date) >= day and not r.get("is_pos")]
+	if open_rows:
+		for part in frappe.get_all(
+			"Payment Schedule",
+			filters={"parenttype": doctype, "parent": ["in", open_rows]},
+			fields=["parent", "due_date", "payment_amount", "base_payment_amount"],
+			limit=0,
+		):
+			sums = later.setdefault(part.parent, frappe._dict(payment_amount=0.0, base_payment_amount=0.0))
+			if getdate(part.due_date) >= day:
+				sums.payment_amount += flt(part.payment_amount)
+				sums.base_payment_amount += flt(part.base_payment_amount)
+	late = {}
+	for row in rows:
+		unpaid = flt(row.outstanding_amount)
+		if row.due_date and getdate(row.due_date) < day:
+			amount = unpaid
+		elif row.name in later:
+			in_other_currency = row.party_account_currency and row.party_account_currency != row.currency
+			to_come = later[row.name]["base_payment_amount" if in_other_currency else "payment_amount"]
+			amount = min(unpaid, unpaid - to_come)
+		else:
+			amount = 0.0
+		if flt(amount, 2) > 0:
+			late[row.name] = flt(amount, 2)
+	return late
+
+
+INSTALMENT_FIELDS = ["name", "due_date", "outstanding_amount", "currency", "party_account_currency"]
+
+
 def _overdue(company) -> dict[str, float]:
 	"""Customer -> what is past its due date on invoices, in the company's currency."""
-	if not frappe.has_permission("Sales Invoice", "read"):
-		return {}
-	totals: dict[str, float] = {}
-	for row in frappe.get_list(
+	rows = frappe.get_list(
 		"Sales Invoice",
-		filters={
-			"company": company.name,
-			"docstatus": 1,
-			"outstanding_amount": [">", 0],
-			"due_date": ["<", today()],
-		},
-		fields=["customer", "outstanding_amount", "party_account_currency", "conversion_rate"],
+		filters={"company": company.name, "docstatus": 1, "outstanding_amount": [">", 0]},
+		fields=[*INSTALMENT_FIELDS, "is_pos", "customer", "conversion_rate"],
 		limit=0,
-	):
-		totals[row.customer] = totals.get(row.customer, 0) + _unpaid(row, company.default_currency)
+	)
+	late = _past_due("Sales Invoice", rows)
+	totals: dict[str, float] = {}
+	for row in rows:
+		if row.name in late:
+			row.outstanding_amount = late[row.name]
+			totals[row.customer] = totals.get(row.customer, 0) + _unpaid(row, company.default_currency)
 	return {customer: flt(amount, 2) for customer, amount in totals.items()}
 
 
 def top_items(from_date: Any = None, to_date: Any = None) -> dict:
 	_need_accounts()
+	_need("Sales Invoice", "POS Invoice", "Delivery Note", role="Accounts User")
 	start, end = _days(from_date, to_date)
+	# The lines are read without permissions (they belong to sales the person can read), so items their
+	# user permissions hide are left out here.
+	allowed = set(frappe.get_list("Item", pluck="name", order_by=None, limit=0))
 	companies = []
 	for company in _companies():
 		totals: dict[str, dict] = {}
@@ -669,6 +753,8 @@ def top_items(from_date: Any = None, to_date: Any = None) -> dict:
 				fields=["item_code", "item_name", "stock_uom", "stock_qty", "base_net_amount"],
 				limit=0,
 			):
+				if line.item_code and line.item_code not in allowed:
+					continue
 				key = line.item_code or line.item_name
 				item = totals.setdefault(
 					key, {"item": line.item_name or key, "unit": line.stock_uom, "qty": 0.0, "amount": 0.0}
@@ -695,19 +781,55 @@ def top_items(from_date: Any = None, to_date: Any = None) -> dict:
 	}
 
 
+def _reorder_levels(items: dict) -> dict[str, list]:
+	"""Item -> its reorder levels; a variant without its own uses its template's (as Kordalo's reorder job)."""
+	day = getdate()
+	levels: dict[str, list] = {}
+	for level in frappe.get_all(
+		"Item Reorder",
+		filters={"parenttype": "Item"},
+		fields=["parent", "warehouse", "warehouse_group", "warehouse_reorder_level", "warehouse_reorder_qty"],
+		order_by="parent asc, idx asc",
+		limit=0,
+	):
+		levels.setdefault(level.parent, []).append(level)
+	in_use = {
+		name: item for name, item in items.items() if not (end := getdate(item.end_of_life)) or end > day
+	}
+	return {
+		name: levels.get(name) or (levels.get(item.variant_of, []) if item.variant_of in in_use else [])
+		for name, item in in_use.items()
+		if not item.has_variants
+	}
+
+
+def _groups(warehouses: dict) -> dict[str, set[str]]:
+	"""Warehouse group -> everything under it, for the groups the person can see all of."""
+	parents = dict(frappe.get_all("Warehouse", fields=["name", "parent_warehouse"], as_list=True, limit=0))
+	members: dict[str, set[str]] = {}
+	for warehouse in parents:
+		above = parents[warehouse]
+		while above:
+			members.setdefault(above, set()).add(warehouse)
+			above = parents.get(above)
+	return {group: inside for group, inside in members.items() if inside <= warehouses.keys()}
+
+
 def stock_alerts() -> dict:
 	if not frappe.has_permission("Bin", "read"):
 		raise Refused(NEEDS_STOCK)
+	_need("Item", "Warehouse", role="Stock User")
 	items = {
 		row.name: row
 		for row in frappe.get_list(
 			"Item",
 			filters={"disabled": 0, "is_stock_item": 1},
-			fields=["name", "item_name", "stock_uom"],
-			order_by=None,
+			fields=["name", "item_name", "stock_uom", "has_variants", "variant_of", "end_of_life"],
+			order_by="name asc",
 			limit=0,
 		)
 	}
+	warehouses = {row.name: row for row in frappe.get_list("Warehouse", fields=["name", "disabled"], limit=0)}
 	bins = [
 		row
 		for row in frappe.get_list(
@@ -718,8 +840,7 @@ def stock_alerts() -> dict:
 		)
 		if row.item_code in items
 	]
-	stock = {(row.item_code, row.warehouse): row for row in bins}
-	warehouses = {row.warehouse for row in bins}
+	expected = {(row.item_code, row.warehouse): flt(row.projected_qty) for row in bins}
 	totals: dict[str, float] = {}
 	for row in bins:
 		totals[row.item_code] = totals.get(row.item_code, 0) + flt(row.actual_qty)
@@ -727,26 +848,30 @@ def stock_alerts() -> dict:
 	def line(item_code: str, **extra) -> dict:
 		return {"item": items[item_code].item_name, "unit": items[item_code].stock_uom, **extra}
 
+	groups = _groups(warehouses)
 	reorder = []
-	for level in frappe.get_all(
-		"Item Reorder",
-		fields=["parent", "warehouse", "warehouse_reorder_level", "warehouse_reorder_qty"],
-		order_by="parent asc, idx asc",
-	):
-		if level.parent not in items or level.warehouse not in warehouses:
-			continue
-		row = stock.get((level.parent, level.warehouse))
-		expected = flt(row.projected_qty) if row else 0.0
-		if flt(level.warehouse_reorder_level) and expected <= flt(level.warehouse_reorder_level):
-			reorder.append(
-				line(
-					level.parent,
-					warehouse=level.warehouse,
-					expected_stock=expected,
-					reorder_level=flt(level.warehouse_reorder_level),
-					reorder_qty=flt(level.warehouse_reorder_qty),
+	for item_code, levels in _reorder_levels(items).items():
+		for level in levels:
+			group = level.warehouse_group
+			if level.warehouse not in warehouses or warehouses[level.warehouse].disabled:
+				continue
+			if group and group not in groups:
+				continue  # they can't see all of the group, so its total would be wrong
+			# No Bin means the item has never been there: nothing in stock.
+			counted = groups[group] if group else {level.warehouse}
+			projected = sum(expected.get((item_code, warehouse), 0.0) for warehouse in counted)
+			reorder_level, reorder_qty = flt(level.warehouse_reorder_level), flt(level.warehouse_reorder_qty)
+			if (reorder_level or reorder_qty) and projected <= reorder_level:
+				reorder.append(
+					line(
+						item_code,
+						warehouse=level.warehouse,
+						**({"stock_counted_in_group": group} if group else {}),
+						expected_stock=flt(projected),
+						reorder_level=reorder_level,
+						reorder_qty=reorder_qty,
+					)
 				)
-			)
 	negative = [
 		line(row.item_code, warehouse=row.warehouse, in_stock=flt(row.actual_qty))
 		for row in bins
@@ -836,6 +961,9 @@ def _document(doctype: str, row) -> dict:
 		found["currency"] = row.currency
 	if unpaid_field and row.docstatus == 1:
 		found["unpaid"] = flt(row.get(unpaid_field), 2)
+		# The unpaid amount is in the currency the party's account is kept in, not always the invoice's.
+		if row.get("party_account_currency"):
+			found["unpaid_currency"] = row.party_account_currency
 		if row.get("due_date"):
 			found["due_date"] = str(row.due_date)
 	return found
@@ -843,7 +971,7 @@ def _document(doctype: str, row) -> dict:
 
 def _document_fields(doctype: str) -> list[str]:
 	meta = frappe.get_meta(doctype)
-	wanted = [*DOCUMENTS[doctype], "status", "currency", "due_date", "is_return"]
+	wanted = [*DOCUMENTS[doctype], "status", "currency", "party_account_currency", "due_date", "is_return"]
 	return ["name", "docstatus", *(f for f in dict.fromkeys(wanted) if f and meta.has_field(f))]
 
 
@@ -881,8 +1009,6 @@ def list_documents(kind: Any = None, show: Any = None, party: Any = None) -> dic
 		if not unpaid_field:
 			raise Refused(f"{kind} documents have no unpaid amount; ask for invoices.")
 		filters.update({"docstatus": 1, unpaid_field: [">", 0]})
-		if show == "overdue":
-			filters["due_date"] = ["<", today()]
 	if party := _text(party):
 		if not party_field:
 			raise Refused(f"{kind} documents have no customer or supplier.")
@@ -893,17 +1019,29 @@ def list_documents(kind: Any = None, show: Any = None, party: Any = None) -> dic
 				return several
 			party = row.name
 		filters[party_field] = party
-	rows = frappe.get_list(
-		kind,
-		filters=filters,
-		fields=_document_fields(kind),
-		order_by="due_date asc" if show == "overdue" else f"{date_field} desc, creation desc",
-		limit=MAX_ROWS + 1,
-	)
+	fields = _document_fields(kind)
+	late: dict[str, float] = {}
+	if show == "overdue":
+		if frappe.get_meta(kind).has_field("is_pos"):
+			fields.append("is_pos")
+		rows = frappe.get_list(kind, filters=filters, fields=fields, order_by="due_date asc", limit=0)
+		late = _past_due(kind, rows)
+		rows = [row for row in rows if row.name in late]
+	else:
+		rows = frappe.get_list(
+			kind,
+			filters=filters,
+			fields=fields,
+			order_by=f"{date_field} desc, creation desc",
+			limit=MAX_ROWS + 1,
+		)
+	documents = [
+		{**_document(kind, row), **({"overdue": late[row.name]} if late else {})} for row in rows[:MAX_ROWS]
+	]
 	return {
 		"kind": kind,
 		"show": show,
-		"documents": [_document(kind, row) for row in rows[:MAX_ROWS]] or "None that this person can see.",
+		"documents": documents or "None that this person can see.",
 		**({"note": f"There are more than {MAX_ROWS}; these are the first."} if len(rows) > MAX_ROWS else {}),
 	}
 
@@ -916,11 +1054,21 @@ def my_access() -> dict:
 		actions = ["read", "create", "write"]
 		if meta.is_submittable:
 			actions += ["submit", "cancel"]
-		can[doctype] = [action for action in actions if frappe.has_permission(doctype, action)]
+		# What their roles allow. Not frappe.has_permission: it also says yes when a single record is shared
+		# with them, as everyone's own User is.
+		allowed = get_role_permissions(meta)
+		own = allowed.get("if_owner") or {}
+		can[doctype] = [
+			f"{action} (only their own)" if action in own else action
+			for action in actions
+			if allowed.get(action) or action in own
+		]
 	return {
 		"roles": roles,
 		"is_administrator_of_this_kordalo": "System Manager" in roles,
-		"companies": [company.name for company in _companies()] if can["Company"] else [],
+		"companies": [company.name for company in _companies()]
+		if any(frappe.has_permission("Company", right) for right in ("read", "select"))
+		else [],
 		"can": {doctype: actions for doctype, actions in can.items() if actions},
 		"cannot_open": [doctype for doctype, actions in can.items() if not actions],
 	}
