@@ -27,9 +27,10 @@ ANTHROPIC_TIMEOUT = 60
 ANTHROPIC_EFFORT = "low"
 # The guide library is cached for an hour, so repeat questions read it at a tenth of the price.
 ANTHROPIC_CACHE_TTL = "1h"
-# Claude can look up the asker's own numbers (kordalo_help.lookups): at most this many rounds of
-# lookups per question, all within this many seconds, so a question stays under nginx's 120 s.
-MAX_LOOKUP_ROUNDS = 4
+# Claude can look up the asker's own numbers (kordalo_help.lookups) and open the guides it only has
+# the titles of: at most this many rounds per question (then it answers with what it has), all
+# within this many seconds, so a question stays under nginx's 120 s.
+MAX_LOOKUP_ROUNDS = 5
 ANTHROPIC_TOTAL_SECONDS = 100
 # After this long, no further provider is tried for a question.
 REQUEST_BUDGET_SECONDS = 110

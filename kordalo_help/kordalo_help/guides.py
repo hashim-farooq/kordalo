@@ -24,6 +24,9 @@ AREA_ORDER = [
 	"buying",
 	"stock",
 	"accounting",
+	"production",
+	"crm-projects-support",
+	"settings-and-data",
 	"companies-and-users",
 ]
 
@@ -35,6 +38,9 @@ AREA_LABELS = {
 	"buying": "Buying",
 	"stock": "Stock",
 	"accounting": "Accounting",
+	"production": "Production",
+	"crm-projects-support": "CRM, Projects and Support",
+	"settings-and-data": "Settings and Data",
 	"companies-and-users": "Companies and Users",
 }
 
@@ -75,6 +81,10 @@ class Guide:
 	keywords: list[str]
 	where: str
 	body: str
+	# Less common topics (front matter `on_request: true`): the assistant gets only the title and
+	# summary with every question and opens the guide when it needs it, so more guides don't make
+	# every question cost more.
+	on_request: bool = False
 	sections: list[Section] = field(default_factory=list)
 
 	@property
@@ -237,6 +247,7 @@ def parse_guide(rel_path: str, contents: str) -> Guide:
 		keywords=_string_list(meta.get("keywords")),
 		where=strip_markdown(where_match.group(1)) if where_match else "",
 		body=body,
+		on_request=_string(meta.get("on_request")).lower() in ("true", "yes", "1"),
 	)
 	guide.sections = split_sections(guide)
 	return guide

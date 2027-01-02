@@ -1,7 +1,8 @@
 # Kordalo Help
 
 An in-app Help page for Kordalo (`/app/help`): step-by-step user guides grouped by area, a guide
-search, and an "Ask the assistant" chat that answers questions using only the guides.
+search, and an "Ask the assistant" chat that answers questions from the guides and, as the person asking,
+from their own business.
 
 ## Guides
 
@@ -9,6 +10,10 @@ Markdown files in `kordalo_help/guides/<area>/<NN>-<slug>.md`; see `kordalo_help
 A guide is shown only when its `app` is installed on the site and the user has one of its
 `roles_any` (System Manager sees every guide). Deep links: `/app/help/<area>/<slug>` or
 `/app/help?guide=<area>/<slug>`.
+
+Claude gets every guide with each question, except those marked `on_request: true`: of these it gets
+the title and summary, and opens the ones it needs (the `read_guide` tool). So guides for less common
+tasks add very little to the cost of a question.
 
 ## Assistant configuration
 
@@ -27,14 +32,16 @@ then from the environment variable of the same name in upper case.
 | `groq_model`           | `GROQ_MODEL`           | `llama-3.3-70b-versatile`                  |
 | `openrouter_api_key`   | `OPENROUTER_API_KEY`   | (none: provider skipped)                   |
 | `openrouter_model`     | `OPENROUTER_MODEL`     | `meta-llama/llama-3.3-70b-instruct:free`   |
-| `help_ai_lookups`      | `HELP_AI_LOOKUPS`      | `1` (Claude may look up balances, stock and sales totals the asker can see; `0` turns it off) |
+| `help_ai_lookups`      | `HELP_AI_LOOKUPS`      | `1` (Claude may look up the asker's own business: balances, sales, purchases, profit, cash and bank, stock, documents and their own access, as far as their role can see; `0` turns it off) |
 
 Without any API key the guides and search still work and the chat says the assistant is unavailable.
 Claude's answers show in the chat while they are written: the server sends the text so far to the
 asker's own browser tab over Frappe's realtime connection (Socket.IO, event `kordalo_help_answer`).
 Where that connection is down, the answer simply arrives whole.
 Sent to the provider: the question, the recent chat, the screen name, a message Kordalo just showed
-(when the person includes it), the asker's role names and the guides (Claude reads them all; the
+(when the person includes it), the asker's role names and the guides (Claude can read them all; the
 other providers get matching excerpts). With `help_ai_lookups` on, Claude (and only Claude) also gets
-the results of the lookups it makes in the asker's data, run with the asker's permissions: customer,
-supplier and item names, balances, stock and sales totals. Never the user's name or email.
+the results of the lookups it makes in the asker's data (`lookups.py`), run with the asker's
+permissions: customer, supplier, item, account, warehouse and company names, balances, totals of
+sales, purchases, profit and expenses, cash and bank balances, stock, and the number, status, date
+and amounts of documents. Lookups only read. Never the user's name or email.

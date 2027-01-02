@@ -17,6 +17,11 @@
 	// While the assistant writes, the server sends the answer so far as "kordalo_help_answer"
 	// realtime events, tagged with the id this tab chose for the question (kordalo_help.api.ask).
 	const STREAM_EVENT = "kordalo_help_answer";
+	// What the bubble says before the answer starts.
+	const waiting_text = (looking_up) => {
+		if (looking_up === "guides") return __("Reading the guides…");
+		return looking_up ? __("Checking your data…") : __("Thinking…");
+	};
 	const new_stream_id = () => "kh" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
 	// The last red or orange message Kordalo showed: { text, at }. It is sent only with the next
@@ -225,6 +230,10 @@
 				this.render_error();
 				this.$input.trigger("focus");
 			});
+			this.$log.on("click", ".kh-suggestion", (e) => {
+				this.$input.val($(e.currentTarget).text());
+				this.ask();
+			});
 			// "Did this help?" under each answer: it tells the owner which answers need a better guide.
 			this.$log.on("click", ".kh-feedback-up", (e) => this.send_feedback(e, true));
 			this.$log.on("click", ".kh-feedback-down", (e) => {
@@ -257,7 +266,7 @@
 			const pending = this.messages.find((m) => m.role === "pending");
 			if (!pending || !data || !pending.stream_id || data.id !== pending.stream_id) return;
 			pending.text = typeof data.text === "string" ? data.text : "";
-			pending.looking_up = !!data.looking_up;
+			pending.looking_up = data.looking_up || ""; // "data" or "guides"
 			const $pending = this.$log.find(".kh-pending");
 			if (!$pending.length) return;
 			$pending.replaceWith(this.render_message(pending));
@@ -352,9 +361,9 @@
 									"The assistant is off right now. Type a few words and I'll find the right guide."
 							  )
 							: __(
-									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it, and I can look up balances, stock and sales your role can see (to write the answer, those numbers go to Anthropic, the AI provider). Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
+									"Ask anything about using Kordalo, e.g. “how do I record a sale on credit?”. If Kordalo shows you an error, I can explain it. I can look up sales, purchases, profit, cash, balances, stock and documents your role can see (to write the answer, what I looked up goes to Anthropic, the AI provider). Your questions are kept so the owner can improve the guides. Questions the guides don't cover, and answers you mark 👎, also go to your Kordalo provider (the question, the screen, any message on it and your note), without your name."
 							  )
-					}</p>`
+					}</p>${off ? "" : this.render_suggestions()}`
 				);
 			} else {
 				this.$log.html(this.messages.map((m, i) => this.render_message(m, i)).join(""));
@@ -365,6 +374,15 @@
 				.find(".kh-panel-foot")
 				.text(left == null ? "" : __("{0} questions left today", [left]));
 			this.render_error();
+		}
+
+		// A few questions that fit the person's job (kordalo_help.suggestions); clicking one asks it.
+		render_suggestions() {
+			const questions = (this.status && this.status.suggestions) || [];
+			if (!questions.length) return "";
+			return `<div class="kh-suggestions">${questions
+				.map((q) => `<button class="kh-suggestion" type="button">${esc(q)}</button>`)
+				.join("")}</div>`;
 		}
 
 		render_feedback(m, i) {
@@ -432,9 +450,9 @@
 				// Plain text while it is written; the full answer replaces it, formatted.
 				if (m.text)
 					return `<div class="kh-bubble kh-bot kh-pending kh-streaming">${esc(m.text)}</div>`;
-				return `<div class="kh-bubble kh-bot kh-muted kh-pending">${
-					m.looking_up ? __("Checking your data…") : __("Thinking…")
-				}</div>`;
+				return `<div class="kh-bubble kh-bot kh-muted kh-pending">${waiting_text(
+					m.looking_up
+				)}</div>`;
 			}
 			if (m.role === "error") return `<div class="kh-bubble kh-error">${esc(m.content)}</div>`;
 			const sources = (m.sources || [])

@@ -8,7 +8,7 @@ import frappe
 import requests
 from frappe.tests import IntegrationTestCase
 
-from kordalo_help import api, assistant, config, guides, lookups, render, search
+from kordalo_help import api, assistant, config, guides, lookups, render, search, suggestions
 
 GROQ_KEY = "gsk_TEST_SECRET_groq_0123456789"
 OPENROUTER_KEY = "sk-or-TEST_SECRET_openrouter_9876543210"
@@ -972,7 +972,9 @@ class TestKordaloHelp(IntegrationTestCase):
 			again = api.ask("how much does Ali owe?")
 		run.assert_called_with("customer_balance", {"customer": "Ali"})
 		first_call, second_call = client.beta.messages.create.call_args_list[:2]
-		self.assertEqual([t["name"] for t in first_call.kwargs["tools"]], [t["name"] for t in lookups.TOOLS])
+		self.assertEqual(
+			[t["name"] for t in first_call.kwargs["tools"]], [t["name"] for t in lookups.tools()]
+		)
 		self.assertIn(f"[Today is {frappe.utils.today()}]", first_call.kwargs["messages"][-1]["content"])
 		sent = second_call.kwargs["messages"]
 		self.assertEqual(sent[-2]["role"], "assistant")
@@ -1019,6 +1021,9 @@ class TestKordaloHelp(IntegrationTestCase):
 			result = api.ask("how do I make a quotation")
 		self.assertEqual(client.beta.messages.create.call_count, config.MAX_LOOKUP_ROUNDS + 1)
 		self.assertEqual(result["provider"], "groq")
+		# The last round may only answer: no more lookups.
+		choices = [call.kwargs.get("tool_choice") for call in client.beta.messages.create.call_args_list]
+		self.assertEqual(choices, [None] * config.MAX_LOOKUP_ROUNDS + [{"type": "none"}])
 
 	def test_lookups_stay_within_the_time_budget(self):
 		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_providers="groq")
@@ -1041,6 +1046,120 @@ class TestKordaloHelp(IntegrationTestCase):
 		self.assertNotIn("tools", request)
 		self.assertNotIn("[Today is", request["messages"][-1]["content"])
 		self.assertNotIn("look up", request["system"][0]["text"])  # no rule for tools it hasn't got
+
+	# ------------------------------------------------------------ guides opened when needed
+
+	def add_guide(self, path: str, title: str, front: str = "on_request: true\n") -> None:
+		with open(os.path.join(self.guides_dir, path), "w", encoding="utf-8") as handle:
+			handle.write(
+				f"---\ntitle: {title}\nsummary: What {title} is for.\napp: kordalo_help\n{front}---\n"
+				f"## Steps\n\nClick **{title} button**.\n"
+			)
+		guides.clear_cache()
+
+	def test_claude_opens_the_less_common_guides_when_it_needs_them(self):
+		frappe.db.delete("Help Question")
+		self.add_guide(
+			"selling/09-loyalty.md", "Loyalty Points", "on_request: true\nroles_any: [Sales User]\n"
+		)
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY, help_ai_lookups=0)
+		replies = [
+			tool_use_response("read_guide", {"path": "selling/loyalty"}),
+			claude_response("Click **Loyalty Points button**.\n\nSource: Loyalty Points"),
+		]
+		factory, client = claude_client(lambda **kwargs: replies.pop(0))
+		with (
+			patch("anthropic.Anthropic", factory),
+			patch.object(config, "STREAM_EVERY_SECONDS", 0),
+			patch("kordalo_help.assistant.frappe.publish_realtime") as publish,
+		):
+			first = api.ask("how do loyalty points work?", stream_id="kh-tab-0002")
+			again = api.ask("how do loyalty points work?")
+		first_call, second_call = client.beta.messages.create.call_args_list
+		library = first_call.kwargs["system"][1]["text"]
+		self.assertIn(
+			"- selling/loyalty | Loyalty Points: What Loyalty Points is for. (roles: Sales User)", library
+		)
+		self.assertNotIn("Loyalty Points button", library)  # only opened when asked for
+		self.assertIn('<guide title="Make a Quotation"', library)  # the others are there in full
+		self.assertEqual([t["name"] for t in first_call.kwargs["tools"]], ["read_guide"])
+		[result] = second_call.kwargs["messages"][-1]["content"]
+		self.assertIn("Click **Loyalty Points button**.", result["content"])
+		self.assertNotIn("is_error", result)
+		self.assertEqual(self.published(publish)[0]["looking_up"], "guides")
+		self.assertEqual([s["path"] for s in first["sources"]], ["selling/loyalty"])
+		# A guide is not the person's own data: the answer may be reused.
+		self.assertTrue(again["cached"])
+		self.assertFalse(frappe.db.get_value("Help Question", first["question_id"], "lookups"))
+
+	def test_read_guide_gives_only_guides_of_this_site(self):
+		library = assistant.site_guides(guides.get_index())
+		self.assertIn("Create a quotation", assistant.read_guide(" Selling/Quotation ", library)[0])
+		for path in ("other/hidden-app", "../../secrets", "", None):
+			text, found = assistant.read_guide(path, library)
+			self.assertFalse(found)
+			self.assertIn("no such guide", text)
+
+	# ------------------------------------------------------------ who is asking
+
+	def test_an_administrator_is_never_sent_to_the_administrator(self):
+		self.enable_ai()  # no Claude: the other providers only get excerpts
+		self.assertEqual(api.ask("zzz qqq xxyyzz")["answer"], assistant.NOT_COVERED_ADMIN_MESSAGE)
+		with patch("kordalo_help.assistant.requests.post", return_value=provider_response()) as post:
+			api.ask("how do I make a quotation")
+			told = post.call_args.kwargs["json"]["messages"][-1]["content"]
+			self.assertIn("is the administrator of this Kordalo", told)
+			with patch.object(assistant, "asker_roles", return_value=["Sales User"]):
+				self.assertEqual(api.ask("zzz qqq xxyyzz")["answer"], assistant.NOT_COVERED_MESSAGE)
+				api.ask("how do I make a quotation")
+			told = post.call_args.kwargs["json"]["messages"][-1]["content"]
+			self.assertNotIn("is the administrator", told)
+
+	def test_every_guide_can_be_cited(self):
+		everything = guides.get_index().guides
+		for guide in everything:
+			for line in (guide.title, f"your data; {guide.title}", f"**{guide.title}**."):
+				cited = assistant.cited_sources(f"Do this.\n\nSource: {line}", everything)
+				self.assertEqual([source["path"] for source in cited], [guide.path], line)
+
+	def test_several_sources_keep_their_order(self):
+		def guide(title):
+			return frappe._dict(path=title, title=title, area_label="")
+
+		known = [guide("Lists"), guide("Lists, Filters and Exports"), guide("Sales Invoice")]
+
+		def cited(line):
+			return [s["title"] for s in assistant.cited_sources(f"Yes.\n\nSource: {line}", known)]
+
+		self.assertEqual(
+			cited("Sales Invoice; Lists, Filters and Exports"),
+			["Sales Invoice", "Lists, Filters and Exports"],
+		)
+		self.assertEqual(cited("Lists, Sales Invoice"), ["Lists", "Sales Invoice"])
+		self.assertEqual(cited("lists, filters and exports"), ["Lists, Filters and Exports"])
+		self.assertEqual(cited("My Sales Invoice; Listsing; none"), [])
+
+	def test_starter_questions_fit_the_job(self):
+		self.assertEqual(api.status()["suggestions"], [])  # the assistant is off
+		self.enable_ai(anthropic_api_key=ANTHROPIC_KEY)
+
+		def shown(*roles):
+			with patch.object(suggestions, "asker_roles", return_value=list(roles)):
+				return api.status()["suggestions"]
+
+		self.assertIn("Who owes me the most?", shown("System Manager", "Accounts User"))
+		# Without an accounts role the answer would only be "your role can't see that".
+		self.assertNotIn("Who owes me the most?", shown("System Manager", "Sales User"))
+		self.assertIn("How do I add a user for my cashier?", shown("System Manager"))
+		self.assertIn("Which customer bills are overdue?", shown("Accounts User", "Stock User"))
+		self.assertIn("How do I close the till?", shown("Sales User", "Stock User"))
+		self.assertEqual(shown(), suggestions.ANYONE)
+		for job in suggestions.BY_JOB:
+			self.assertLessEqual(len(shown(*job[0])), suggestions.MAX_SUGGESTIONS)
+		# Questions about their numbers are only offered while those can be looked up.
+		frappe.conf.help_ai_lookups = 0
+		self.assertNotIn("Who owes me the most?", shown("System Manager", "Accounts User"))
+		self.assertTrue(shown("System Manager", "Accounts User"))
 
 	def test_answers_have_no_pictures_and_only_links_within_kordalo(self):
 		# An answer can quote a name another person typed: it must not make the browser call out.
@@ -1182,7 +1301,7 @@ class TestKordaloHelp(IntegrationTestCase):
 		):
 			result = api.ask("how much does Ali owe?", stream_id="kh-tab-0001")
 		sent = self.published(publish)
-		self.assertEqual(sent[0], {"id": "kh-tab-0001", "text": "", "looking_up": True})
+		self.assertEqual(sent[0], {"id": "kh-tab-0001", "text": "", "looking_up": "data"})
 		self.assertEqual([m["id"] for m in sent], ["kh-tab-0001"] * len(sent))
 		self.assertEqual(len(sent), 3)  # looking up, then the answer in two pieces
 		self.assertTrue(result["answer"].startswith(sent[1]["text"]))
